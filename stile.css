@@ -186,14 +186,14 @@ nav{display:flex;align-self:stretch}
 [data-theme="light"] .result-time{text-shadow:none}
 .result-speed{font-family:var(--font-m);font-size:16px;font-weight:700;color:var(--text)}
 .result-partial{font-family:var(--font-m);font-size:14px;color:var(--text2)}
-#splits:empty,#timer-splits:empty,.result-splits:empty{display:none}
-#splits{display:flex;flex-direction:column;gap:8px;max-height:132px;overflow-y:auto}#splits .ctrl-row{flex:none}
-#splits .field{min-height:36px;padding:6px 10px}
+.splits:empty,.timer-splits:empty,.result-splits:empty{display:none}
+.splits{display:flex;flex-direction:column;gap:8px;max-height:132px;overflow-y:auto}.splits .ctrl-row{flex:none}
+.splits .field{min-height:36px;padding:6px 10px}
 .split-lbl:before{content:"";display:inline-block;width:3px;height:13px;margin-right:8px;border-radius:2px;background:#e0b400;vertical-align:-2px}
-#timer-splits{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-family:var(--font-m);font-size:24px;font-weight:700;color:#ffd600;white-space:nowrap}
-#timer-splits span{margin-right:7px;font-size:13px;color:#a9b6c4}
-[data-theme="light"] #timer-splits{color:#0a0d13}
-[data-theme="light"] #timer-splits span{color:#4b5563}
+.timer-splits{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-family:var(--font-m);font-size:24px;font-weight:700;color:#ffd600;white-space:nowrap}
+.timer-splits span{margin-right:7px;font-size:13px;color:#a9b6c4}
+[data-theme="light"] .timer-splits{color:#0a0d13}
+[data-theme="light"] .timer-splits span{color:#4b5563}
 .result-splits{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:8px}
 .result-splits div{display:flex;flex-direction:column;gap:2px;min-width:92px;padding:9px 14px;border-radius:12px;background:var(--bg2);border:1px solid var(--edge);font-family:var(--font-m)}
 .result-splits span,.result-splits small{font-size:12px;color:var(--text2)}
@@ -344,7 +344,7 @@ body>*:not(#report-modal){display:none!important}
 .hero-card{padding:18px 20px;max-width:480px}.hero h2{font-size:28px;margin-bottom:8px}.hero p{font-size:13px;margin-bottom:14px}
 .hero-btns{flex-direction:row}.hero-btns .b{flex:1;padding:0 10px}
 .side-top{padding:8px 12px;gap:7px}.side-controls{padding:8px 12px;gap:7px}.b{min-height:36px}.side-head{min-height:0}.tot{display:none}
-.side{overflow-y:auto}.side-list{flex:none}.side-controls{flex:none}#splits{max-height:none}.tools{right:4px;top:6px}
+.side{overflow-y:auto}.side-list{flex:none}.side-controls{flex:none}.splits{max-height:none}.tools{right:4px;top:6px}
 }
 /* telefono in verticale: video sopra a tutta larghezza, pannello sotto */
 @media(max-width:700px) and (orientation:portrait){
@@ -368,11 +368,16 @@ header{grid-template-columns:1fr auto;padding:0 10px}
 .page-head .row{width:100%;gap:10px}.page-head .b{flex:1;padding:0 6px}
 .edit-grid{grid-template-columns:1fr}
 }
+.rp-splits td{padding-top:0!important;font-size:11px}.rp-splits span{display:inline-block;margin-right:14px;white-space:nowrap}.rp-splits b{font-family:var(--font-m)}
+tr:has(+ .rp-splits) td{border-bottom:0}
+@media(max-width:700px) and (orientation:portrait){.side{overflow-y:auto}.side-list{min-height:60px}.splits{max-height:84px}}
 @media(max-height:480px),(max-width:700px) and (orientation:portrait){
-#timer-splits{font-size:15px;gap:2px 12px;margin-top:4px}#timer-splits span{font-size:11px;margin-right:4px}
+.timer-splits{font-size:15px;gap:2px 12px;margin-top:4px}.timer-splits span{font-size:11px;margin-right:4px}
 .result:has(.result-splits:not(:empty)){gap:5px;padding:8px}
 .result:has(.result-splits:not(:empty)) .result-time{font-size:72px}
 .result:has(.result-splits:not(:empty)) .result-actions{margin-top:6px}
+.result:has(.result-splits:not(:empty)) :is(.kick,#nav-result-dist,#nav-result-partial){display:none}
+#nav-result-splits{display:grid;grid-template-columns:repeat(4,auto)}#nav-result-splits:empty{display:none}
 .result-splits{gap:6px;margin-top:2px}.result-splits div{min-width:0;padding:5px 9px;gap:0;border-radius:9px}.result-splits b{font-size:15px}.result-splits span,.result-splits small{font-size:10.5px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

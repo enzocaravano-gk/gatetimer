@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <meta name="theme-color" content="#07090f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%230066cc'/%3E%3Cstop offset='1' stop-color='%2300e5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M10 24V9M22 24V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css?v=10">
+<link rel="stylesheet" href="stile.css?v=11">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -93,7 +93,7 @@
 <canvas id="canvas-overlay" class="lines-canvas"></canvas>
 <div class="lines-msg" id="lines-msg"></div>
 <div class="fps-badge" id="fps-badge"></div>
-<div id="timer-display" class="timer"><div id="timer-value" class="timer-v">0.000</div><div class="kick">secondi</div><div id="timer-splits"></div></div>
+<div id="timer-display" class="timer"><div id="timer-value" class="timer-v">0.000</div><div class="kick">secondi</div><div id="timer-splits" class="timer-splits"></div></div>
 <div id="result-overlay" class="result">
 <div class="kick">Tempo finale</div>
 <div class="result-time" id="result-time-val">0.000</div>
@@ -118,7 +118,7 @@
 </div>
 <div class="side-controls">
 <div class="ctrl-row"><label class="ctrl-lbl" for="distance-input">Distanza</label><input type="number" class="field" id="distance-input" onchange="sprintLinee.setDistance(+this.value)" value="10" min="1" max="200" step="0.5"><span class="ctrl-lbl">m</span></div>
-<div id="splits"></div>
+<div id="splits" class="splits"></div>
 <div class="ctrl-row"><label class="ctrl-lbl" for="sensitivity">Sensibilità</label><input type="range" id="sensitivity" min="10" max="60" value="30"></div>
 <div class="ctrl-row">
 <button class="b grow" id="btn-cam" style="display:none" onclick="startCamera()" title="Attiva la camera" aria-label="Attiva la camera"><svg class="i"><use href="#i-cam"/></svg></button>
@@ -151,12 +151,13 @@
 <canvas id="nav-canvas-overlay" class="lines-canvas"></canvas>
 <div class="lines-msg" id="nav-lines-msg"></div>
 <div class="fps-badge" id="nav-fps-badge"></div>
-<div id="nav-timer-display" class="timer"><div id="nav-phase-indicator"></div><div id="nav-timer-value" class="timer-v">0.000</div><div class="kick">secondi</div></div>
+<div id="nav-timer-display" class="timer"><div id="nav-phase-indicator"></div><div id="nav-timer-value" class="timer-v">0.000</div><div class="kick">secondi</div><div id="nav-timer-splits" class="timer-splits"></div></div>
 <div id="nav-result-overlay" class="result">
 <div class="kick">Navetta</div>
 <div id="nav-result-time" class="result-time">0.000</div>
 <div id="nav-result-partial" class="result-partial"></div>
 <div id="nav-result-speed" class="result-speed"></div>
+<div id="nav-result-splits" class="result-splits"></div>
 <div id="nav-result-err" class="result-err"></div>
 <div id="nav-result-dist" class="result-err"></div>
 <div class="result-actions">
@@ -182,6 +183,7 @@
 <div id="nav-session-list"></div>
 </div>
 <div class="side-controls">
+<div id="nav-splits" class="splits"></div>
 <div class="ctrl-row"><label class="ctrl-lbl" for="nav-sensitivity">Sensibilità</label><input type="range" id="nav-sensitivity" min="10" max="60" value="30"></div>
 <div class="ctrl-row">
 <button class="b grow" onclick="navLinee.pick()" title="Apri un video" aria-label="Apri un video"><svg class="i"><use href="#i-film"/></svg></button>
@@ -247,7 +249,7 @@
 </div>
 </div>
 
-<script src="linee.js?v=8"></script>
+<script src="linee.js?v=9"></script>
 <script>
 const video = document.getElementById('video');
 let stream = null;
@@ -271,7 +273,7 @@ try {
 const v = JSON.parse(localStorage.getItem(this.key)), ok = n => n >= 0 && n <= 1;
 if (v && v.xs.length === 2 && v.xs.every(ok) && v.splits.every(q => ok(q.x) && q.d > 0)) {
 this.xs = v.xs;
-if (this.mode === 'sprint') { this.splits = v.splits; if (v.dist > 0) this.dist = v.dist; }
+this.splits = v.splits; if (v.dist > 0) this.dist = v.dist;
 }
 } catch(e) {}
 this.cells = []; this.flash = []; this.drag = null; this.note = '';
@@ -307,14 +309,14 @@ label(i) { return i < 2 ? this.labels[i] : this.splits[i-2].d + ' m'; }
 buildTools() {
 const t = document.createElement('div'); t.className = 'tools';
 t.innerHTML = '<button title="Specchia l’immagine" aria-label="Specchia l’immagine"><svg class="i"><use href="#i-flip"/></svg><span>Specchia</span></button>'
-+ (this.mode === 'sprint' ? '<button title="Aggiungi una linea di intertempo" aria-label="Aggiungi una linea di intertempo"><svg class="i"><use href="#i-plus"/></svg><span>Intertempo</span></button>' : '');
++ '<button title="Aggiungi una linea di intertempo" aria-label="Aggiungi una linea di intertempo"><svg class="i"><use href="#i-plus"/></svg><span>Intertempo</span></button>';
 this.canvas.parentElement.appendChild(t); this.tools = t;
 t.children[0].onclick = () => {
 if (this.running) return;
 this.setFlip(!this.flip); this.build(); this.draw();
 if (!this.file) try { localStorage.setItem('gt-specchio', this.flip ? '1' : '0'); } catch(e) {}
 };
-if (t.children[1]) t.children[1].onclick = () => this.addSplit();
+t.children[1].onclick = () => this.addSplit();
 }
 setFlip(on) { this.flip = on; this.video.style.transform = on ? 'scaleX(-1)' : 'none'; this.tools.children[0].classList.toggle('on', on); }
 // webcam e camera frontale si vedono come in uno specchio, quella posteriore no; la scelta dell'utente prevale
@@ -329,7 +331,7 @@ save() { try { localStorage.setItem(this.key, JSON.stringify({ xs: this.xs, spli
 // la linea nuova va dove dovrebbe cadere quella distanza fra START e STOP; poi si può trascinare
 place(d) { return this.xs[0] + (this.xs[1] - this.xs[0]) * d / this.dist; }
 addSplit() {
-if (this.running || this.splits.length >= 6) return;
+if (this.running || this.splits.length >= (this.mode === 'navetta' ? 3 : 6)) return;
 const used = this.splits.map(q => q.d); let d = 5;
 while (used.includes(d)) d += 5;
 if (d >= this.dist) {                            // niente più multipli di 5: a metà del tratto più lungo
@@ -650,7 +652,7 @@ let runSplits = [];
 const sprintLinee = new LineeVideo({
 mode: 'sprint', key: 'gt-linee2-sprint', video, empty: document.getElementById('no-camera'),
 stopStream: () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; },
-onOpen: () => justReset(), onCancel: () => stopSession(), onSplits: () => renderSplits(),
+onOpen: () => justReset(), onCancel: () => stopSession(), onSplits: () => renderSplits('splits', 'sprintLinee', sprintLinee),
 fps: 'fps-badge', labels: ['START', 'STOP'], dist: 10,
 canvas: document.getElementById('canvas-overlay'), msg: document.getElementById('lines-msg'), sens: document.getElementById('sensitivity'),
 onEvent: e => {
@@ -661,18 +663,25 @@ document.getElementById('timer-display').classList.add('visible'); startTimerDis
 }
 else if (e.type === 'split') {
 runSplits.push({ d: e.d, time: e.time.toFixed(3) }); SOUNDS.split();
-document.getElementById('timer-splits').innerHTML = runSplits.map(q => `<div><span>${q.d} m</span>${q.time}</div>`).join('');
+document.getElementById('timer-splits').innerHTML = splitChips(runSplits);
 }
 else if (e.type === 'finish') { SOUNDS.finish(); stopTimerDisplay(); showResult(e.time); setState('done'); }
 }
 });
 
 // elenco degli intertempi nel pannello: si cambia la distanza o si toglie la linea
-function renderSplits() {
-document.getElementById('splits').innerHTML = sprintLinee.splits.map((q, i) => `<div class="ctrl-row"><span class="ctrl-lbl split-lbl">Intertempo</span><input type="number" class="field" aria-label="Distanza intertempo" value="${q.d}" min="0.5" step="0.5" onchange="sprintLinee.setSplit(${i}, +this.value)"><span class="ctrl-lbl">m</span><button class="si-del" onclick="sprintLinee.delSplit(${i})" title="Togli intertempo" aria-label="Togli intertempo">✕</button></div>`).join('');
+function renderSplits(id, name, linee) {
+document.getElementById(id).innerHTML = linee.splits.map((q, i) => `<div class="ctrl-row"><span class="ctrl-lbl split-lbl">Intertempo</span><input type="number" class="field" aria-label="Distanza intertempo" value="${q.d}" min="0.5" step="0.5" onchange="${name}.setSplit(${i}, +this.value)"><span class="ctrl-lbl">m</span><button class="si-del" onclick="${name}.delSplit(${i})" title="Togli intertempo" aria-label="Togli intertempo">✕</button></div>`).join('');
 }
+const splitChips = list => list.map(q => `<div><span>${q.d} m</span>${q.time}</div>`).join('');
+// tempo a ogni linea e, sotto, quanto è durato il tratto
+function splitCards(list) {
+let p = 0;
+return list.map(q => { const k = q.time - p; p = +q.time; return `<div><span>${q.label || q.d + ' m'}</span><b>${q.time}</b><small>+${k.toFixed(3)}</small></div>`; }).join('');
+}
+const splitLine = t => t.splits && t.splits.length ? `<span class="si-s si-split">${t.splits.map(q => q.d + ' m ' + q.time).join(' · ')}</span>` : '';
 document.getElementById('distance-input').value = sprintLinee.dist;
-renderSplits();
+renderSplits('splits', 'sprintLinee', sprintLinee);
 
 function startTimerDisplay() {
 const display = document.getElementById('timer-value');
@@ -690,9 +699,7 @@ timerInterval = null;
 
 function showResult(elapsed) {
 const dist = sprintLinee.dist;
-// tempo a ogni linea e, sotto, quanto è durato il tratto
-let p = 0;
-document.getElementById('result-splits').innerHTML = runSplits.length ? [...runSplits, { d: dist, time: elapsed.toFixed(3) }].map(q => { const k = q.time - p; p = +q.time; return `<div><span>${q.d} m</span><b>${q.time}</b><small>+${k.toFixed(3)}</small></div>`; }).join('') : '';
+document.getElementById('result-splits').innerHTML = runSplits.length ? splitCards([...runSplits, { d: dist, time: elapsed.toFixed(3) }]) : '';
 const speed = dist / elapsed;
 document.getElementById('result-time-val').textContent = elapsed.toFixed(3);
 document.getElementById('result-speed-val').textContent = dist > 0 ? speed.toFixed(2) + ' m/s · ' + (speed * 3.6).toFixed(1) + ' km/h' : '';
@@ -742,7 +749,7 @@ function renderSessionList() {
 const list = document.getElementById('session-list');
 const empty = document.getElementById('slist-empty');
 empty.style.display = sessionItems.length ? 'none' : 'block';
-list.innerHTML = [...sessionItems].map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="openAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.speed}</span>${t.splits && t.splits.length ? `<span class="si-s si-split">${t.splits.map(q => q.d + ' m ' + q.time).join(' · ')}</span>` : ''}<span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();deleteItem(${t.id})">✕</button></div>`).join('');
+list.innerHTML = [...sessionItems].map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="openAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.speed}</span>${splitLine(t)}<span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();deleteItem(${t.id})">✕</button></div>`).join('');
 }
 
 function deleteItem(id) {
@@ -954,7 +961,8 @@ const isNav = s.type === 'navetta';
 const totalDist = isNav ? s.dist * 2 : s.dist;
 const distLabel = isNav ? s.dist + ' + ' + s.dist + ' m' : s.dist + ' m';
 const rows = s.times.map(t => ({ ...t, v: parseFloat(t.time), sp: isNav ? splitOf(t) : null })).filter(t => !isNaN(t.v));
-const marks = isNav ? [] : [...new Set(rows.flatMap(t => (t.splits || []).map(q => q.d)))].sort((a, b) => a - b);
+const all = [...new Set(rows.flatMap(t => (t.splits || []).map(q => q.d)))].sort((a, b) => a - b);
+const marks = all.length > 3 ? [] : all;          // se sono tanti vanno in una riga sotto la prova, non in colonne
 const vals = rows.map(t => t.v);
 const best = Math.min(...vals), worst = Math.max(...vals);
 const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -979,7 +987,7 @@ const timeStr = d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}
 
 const trialRows = rows.map(t => {
 const speed = totalDist / t.v;
-return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><td>${esc(t.name) || '<span style="color:#888">—</span>'}</td><td class="time">${fmt(t.v)}</td>${isNav ? `<td class="num">${fmt(t.sp)}</td><td class="num">${t.sp != null ? fmt(t.v - t.sp) : '—'}</td>` : marks.map(m => `<td class="num">${esc((t.splits || []).find(q => q.d === m)?.time || '—')}</td>`).join('')}<td class="num">${fmt(speed, 2)}</td><td class="num">${fmt(speed * 3.6, 1)}</td><td class="num">${t.v === best ? '—' : '+' + fmt(t.v - best)}</td><td class="num">${rankOf(t)}</td></tr>`;
+return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><td>${esc(t.name) || '<span style="color:#888">—</span>'}</td><td class="time">${fmt(t.v)}</td>${isNav ? `<td class="num">${fmt(t.sp)}</td><td class="num">${t.sp != null ? fmt(t.v - t.sp) : '—'}</td>` : ''}${marks.map(m => `<td class="num">${esc((t.splits || []).find(q => q.d === m)?.time || '—')}</td>`).join('')}<td class="num">${fmt(speed, 2)}</td><td class="num">${fmt(speed * 3.6, 1)}</td><td class="num">${t.v === best ? '—' : '+' + fmt(t.v - best)}</td><td class="num">${rankOf(t)}</td></tr>${!marks.length && t.splits && t.splits.length ? `<tr class="rp-splits ${t === bestRow ? 'best' : ''}"><td></td><td colspan="${isNav ? 8 : 6}">${t.splits.map(q => `<span>${esc(q.d)} m <b>${esc(q.time)}</b></span>`).join('')}</td></tr>` : ''}`;
 }).join('');
 
 const athRows = athList.map((a, i) => `<tr><td class="num">${i + 1}</td><td><b>${esc(a.name)}</b></td><td class="time">${fmt(a.best)}</td><td class="num">${fmt(a.sum / a.n)}</td><td class="num">${a.n}</td><td class="rp-bar-cell"><div class="rp-bar" style="width:${Math.max(4, a.best / athWorst * 100).toFixed(1)}%;background:${i === 0 ? '#0088cc' : '#1a2230'}"></div></td></tr>`).join('');
@@ -1001,7 +1009,7 @@ return `
 ${athList.length ? `<div class="rp-h2">Classifica atleti</div>
 <div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>Pos</th><th>Atleta</th><th style="text-align:right">Migliore</th><th style="text-align:right">Media</th><th style="text-align:right">Prove</th><th></th></tr></thead><tbody>${athRows}</tbody></table></div>` : ''}
 <div class="rp-h2">Tutte le prove</div>
-<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : marks.map(m => `<th style="text-align:right">${esc(m)} m</th>`).join('')}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>
+<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : ''}${marks.map(m => `<th style="text-align:right">${esc(m)} m</th>`).join('')}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>
 <div class="rp-foot"><span>GateTimer · cronometraggio con fotocellula virtuale</span><span>Generato il ${new Date().toLocaleString('it-IT', {dateStyle:'short', timeStyle:'short'})}</span></div>`;
 }
 
@@ -1494,19 +1502,25 @@ vid.onloadedmetadata = () => { setNavState('ready'); navLinee.start(); };
 } catch(e) { alert('Camera non disponibile: ' + e.message); }
 }
 
+let navSplits = [];      // { d, time }: d = metri percorsi in tutto, ritorno compreso
+
 const navLinee = new LineeVideo({
 mode: 'navetta', key: 'gt-linee2-navetta', empty: document.getElementById('nav-no-camera'),
 stopStream: () => { if (navStream) navStream.getTracks().forEach(t => t.stop()); navStream = null; },
 onOpen: () => navJustReset(), video: document.getElementById('nav-video'), fps: 'nav-fps-badge', labels: ['START/FINE', 'CONO'], dist: navDist,
 canvas: document.getElementById('nav-canvas-overlay'), msg: document.getElementById('nav-lines-msg'), sens: document.getElementById('nav-sensitivity'),
-onCancel: () => navStopSession(),
+onCancel: () => navStopSession(), onSplits: () => renderSplits('nav-splits', 'navLinee', navLinee),
 onEvent: e => {
 const phase = document.getElementById('nav-phase-indicator');
 if (e.type === 'start') {
-navStartTime = e.t; navPartialTime = null; setNavState('running'); SOUNDS.start();
+navStartTime = e.t; navPartialTime = null; navSplits = []; document.getElementById('nav-timer-splits').innerHTML = ''; setNavState('running'); SOUNDS.start();
 document.getElementById('nav-timer-display').style.opacity = '1';
 phase.innerHTML = '<span class="nav-phase-go">▶ ANDATA</span>';
 navStartTimerDisplay();
+}
+else if (e.type === 'split') {
+navSplits.push({ d: e.back ? navDist * 2 - e.d : e.d, time: e.time.toFixed(3) }); SOUNDS.split();
+document.getElementById('nav-timer-splits').innerHTML = splitChips(navSplits.slice(-3));
 }
 else if (e.type === 'turn') {
 navPartialTime = e.time; SOUNDS.split();
@@ -1518,6 +1532,8 @@ document.getElementById('nav-timer-display').style.opacity = '0'; phase.innerHTM
 }
 }
 });
+
+if ([5, 10, 15, 20].includes(navLinee.dist)) setNavDist(navLinee.dist); else setNavDist(5);
 
 function navStartTimerDisplay() {
 const el = document.getElementById('nav-timer-value');
@@ -1537,6 +1553,9 @@ document.getElementById('nav-result-time').textContent = elapsed.toFixed(3);
 document.getElementById('nav-result-speed').textContent = speed + ' m/s · ' + kmh + ' km/h';
 document.getElementById('nav-result-dist').textContent = totalDist + 'm (' + navDist + '+' + navDist + ')';
 document.getElementById('nav-result-partial').textContent = navPartialTime ? 'Andata ' + navPartialTime.toFixed(3) + 's · Ritorno ' + (elapsed - navPartialTime).toFixed(3) + 's' : '';
+const cards = [...navSplits, { d: totalDist, time: elapsed.toFixed(3) }];
+if (navPartialTime != null) cards.push({ d: navDist, label: 'Cono', time: navPartialTime.toFixed(3) });
+document.getElementById('nav-result-splits').innerHTML = navSplits.length ? splitCards(cards.sort((a, b) => a.time - b.time)) : '';
 document.getElementById('nav-result-overlay').style.display = 'flex';
 }
 
@@ -1545,7 +1564,7 @@ const timeVal = document.getElementById('nav-result-time').textContent;
 const speedVal = document.getElementById('nav-result-speed').textContent;
 const partial = document.getElementById('nav-result-partial').textContent;
 const split = navPartialTime != null ? navPartialTime.toFixed(3) : '';
-const entry = { id: Date.now(), n: navSessionItems.length + 1, time: timeVal, speed: speedVal, dist: navDist * 2, partial, split, name: '' };
+const entry = { id: Date.now(), n: navSessionItems.length + 1, time: timeVal, speed: speedVal, dist: navDist * 2, partial, split, splits: navSplits, name: '' };
 navSessionItems.push(entry);
 navRenderSessionList();
 navJustReset();
@@ -1586,7 +1605,7 @@ function navRenderSessionList() {
 const list = document.getElementById('nav-session-list');
 const empty = document.getElementById('nav-slist-empty');
 empty.style.display = navSessionItems.length ? 'none' : 'block';
-list.innerHTML = navSessionItems.map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="navOpenAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.dist}m</span><span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();navDeleteItem(${t.id})">✕</button></div>`).join('');
+list.innerHTML = navSessionItems.map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="navOpenAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.dist}m</span>${splitLine(t)}<span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();navDeleteItem(${t.id})">✕</button></div>`).join('');
 }
 
 function navDeleteItem(id) {

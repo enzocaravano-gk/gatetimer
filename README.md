@@ -13,7 +13,7 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 
 ## Funzioni
 - **Sprint:** START → intertempi (fino a 6) → STOP.
-- **Navetta:** START → CONO (tempo di andata) → ritorno su START.
+- **Navetta:** START → CONO (tempo di andata) → ritorno su START, con intertempi facoltativi (fino a 3) presi sia all'andata sia al ritorno.
 - **Dal vivo o da un video:** apri una ripresa già fatta (camera ferma, anche al rallentatore), sistema le linee e premi Analizza.
 - **Specchia:** con la camera frontale l'immagine è a specchio, con quella posteriore no; la scelta viene ricordata.
 - Tempo interpolato tra i fotogrammi, con contatore fps.

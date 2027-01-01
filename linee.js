@@ -65,7 +65,12 @@ return ev;
 }
 if (this.state !== 'run') return ev;
 const since = i => hit[i] != null ? hit[i] - this.t0 : -1;
-for (let i = 2; i < hit.length; i++) if (since(i) > 100 && !this.done.has(i)) { this.done.add(i); ev.push({ type: 'split', i: i - 2, time: since(i) / 1000 }); }
+// in navetta ogni intertempo vale una volta all'andata e una al ritorno, dopo il cono
+const back = this.cone != null, from = back ? this.cone - this.t0 : 0;
+for (let i = 2; i < hit.length; i++) {
+const k = back ? -i : i;
+if (since(i) > from + 100 && !this.done.has(k)) { this.done.add(k); ev.push({ type: 'split', i: i - 2, back, time: since(i) / 1000 }); }
+}
 const finish = i => { this.state = 'done'; ev.push({ type: 'finish', time: since(i) / 1000 }); };
 if (this.mode !== 'navetta') { if (since(1) > 300) finish(1); }
 else if (this.cone == null) {
