@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <meta name="theme-color" content="#07090f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%230066cc'/%3E%3Cstop offset='1' stop-color='%2300e5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M10 24V9M22 24V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css?v=11">
+<link rel="stylesheet" href="stile.css?v=12">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -647,7 +647,7 @@ alert('Impossibile accedere alla camera: ' + e.message);
 }
 }
 
-let runSplits = [];
+let runSplits = [], runDist = 10;
 
 const sprintLinee = new LineeVideo({
 mode: 'sprint', key: 'gt-linee2-sprint', video, empty: document.getElementById('no-camera'),
@@ -698,7 +698,7 @@ timerInterval = null;
 }
 
 function showResult(elapsed) {
-const dist = sprintLinee.dist;
+const dist = runDist = sprintLinee.dist;
 document.getElementById('result-splits').innerHTML = runSplits.length ? splitCards([...runSplits, { d: dist, time: elapsed.toFixed(3) }]) : '';
 const speed = dist / elapsed;
 document.getElementById('result-time-val').textContent = elapsed.toFixed(3);
@@ -859,7 +859,7 @@ const _origSaveAndReset = saveAndReset;
 window.saveAndReset = function() {
 const timeVal = document.getElementById('result-time-val').textContent;
 const speedVal = document.getElementById('result-speed-val').textContent;
-const entry = { id: Date.now(), n: sessionItems.length + 1, time: timeVal, speed: speedVal, splits: runSplits, name: '' };
+const entry = { id: Date.now(), n: sessionItems.length + 1, time: timeVal, speed: speedVal, dist: runDist, splits: runSplits, name: '' };
 sessionItems.push(entry);
 renderSessionList();
 history.unshift({ time: timeVal, speed: speedVal, n: history.length + 1 });
@@ -920,7 +920,7 @@ if (!sessionItems.length) { alert('Nessun tempo da salvare.'); return; }
 const inp = document.getElementById('sess-name');
 if (!inp.value.trim()) inp.value = defaultSessionName('sprint');
 if (sprintSessionId == null) sprintSessionId = Date.now();
-const dist = parseFloat(document.getElementById('distance-input').value) || 10;
+const dist = sprintLinee.dist;
 const session = { id: sprintSessionId, name: inp.value.trim(), date: new Date(sprintSessionId).toISOString(), dist, type: 'sprint', times: sessionItems.map(t => ({...t})) };
 upsertSession('sprint', session);
 sessionItems.forEach(t => {
@@ -956,11 +956,16 @@ const m = /Andata ([\d.]+)s/.exec(t.partial || '');
 return m ? parseFloat(m[1]) : null;
 }
 
-function buildReportHTML(s) {
+// metri totali di una prova (le sessioni vecchie dello sprint hanno solo la distanza della sessione)
+const distOf = (s, t) => t.dist || (s.type === 'navetta' ? s.dist * 2 : s.dist);
+const distsOf = s => [...new Set(s.times.map(t => distOf(s, t)))].sort((a, b) => a - b);
+const distName = (s, d) => s.type === 'navetta' ? d / 2 + ' + ' + d / 2 + ' m' : d + ' m';
+
+// riepilogo, classifica e prove di una sola distanza: tempi su distanze diverse non si confrontano
+function reportSection(s, totalDist, title) {
 const isNav = s.type === 'navetta';
-const totalDist = isNav ? s.dist * 2 : s.dist;
-const distLabel = isNav ? s.dist + ' + ' + s.dist + ' m' : s.dist + ' m';
-const rows = s.times.map(t => ({ ...t, v: parseFloat(t.time), sp: isNav ? splitOf(t) : null })).filter(t => !isNaN(t.v));
+const rows = s.times.filter(t => distOf(s, t) === totalDist).map(t => ({ ...t, v: parseFloat(t.time), sp: isNav ? splitOf(t) : null })).filter(t => !isNaN(t.v));
+if (!rows.length) return '';
 const all = [...new Set(rows.flatMap(t => (t.splits || []).map(q => q.d)))].sort((a, b) => a - b);
 const marks = all.length > 3 ? [] : all;          // se sono tanti vanno in una riga sotto la prova, non in colonne
 const vals = rows.map(t => t.v);
@@ -981,10 +986,6 @@ a.best = Math.min(a.best, t.v); a.sum += t.v; a.n++;
 const athList = Object.values(byAth).sort((a, b) => a.best - b.best);
 const athWorst = athList.length ? Math.max(...athList.map(a => a.best)) : 1;
 
-const d = new Date(s.date);
-const dateStr = d.toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
-const timeStr = d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
-
 const trialRows = rows.map(t => {
 const speed = totalDist / t.v;
 return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><td>${esc(t.name) || '<span style="color:#888">—</span>'}</td><td class="time">${fmt(t.v)}</td>${isNav ? `<td class="num">${fmt(t.sp)}</td><td class="num">${t.sp != null ? fmt(t.v - t.sp) : '—'}</td>` : ''}${marks.map(m => `<td class="num">${esc((t.splits || []).find(q => q.d === m)?.time || '—')}</td>`).join('')}<td class="num">${fmt(speed, 2)}</td><td class="num">${fmt(speed * 3.6, 1)}</td><td class="num">${t.v === best ? '—' : '+' + fmt(t.v - best)}</td><td class="num">${rankOf(t)}</td></tr>${!marks.length && t.splits && t.splits.length ? `<tr class="rp-splits ${t === bestRow ? 'best' : ''}"><td></td><td colspan="${isNav ? 8 : 6}">${t.splits.map(q => `<span>${esc(q.d)} m <b>${esc(q.time)}</b></span>`).join('')}</td></tr>` : ''}`;
@@ -993,13 +994,7 @@ return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><t
 const athRows = athList.map((a, i) => `<tr><td class="num">${i + 1}</td><td><b>${esc(a.name)}</b></td><td class="time">${fmt(a.best)}</td><td class="num">${fmt(a.sum / a.n)}</td><td class="num">${a.n}</td><td class="rp-bar-cell"><div class="rp-bar" style="width:${Math.max(4, a.best / athWorst * 100).toFixed(1)}%;background:${i === 0 ? '#0088cc' : '#1a2230'}"></div></td></tr>`).join('');
 
 return `
-<div class="rp-head">
-<div style="min-width:0">
-<div class="rp-brand"><span>G</span>GATETIMER · ${isNav ? 'NAVETTA' : 'SPRINT'}</div>
-<div class="rp-title">${esc(s.name)}</div>
-</div>
-<div class="rp-meta"><b>${esc(dateStr)}</b>ore ${timeStr}<br>Distanza ${distLabel}</div>
-</div>
+${title ? `<div class="rp-dist">${title}</div>` : ''}
 <div class="rp-kpis">
 <div class="rp-kpi"><div class="rp-kpi-v">${fmt(best)}s</div><div class="rp-kpi-l">Miglior tempo</div><div class="rp-kpi-s">${esc(bestRow && bestRow.name) || 'prova #' + (bestRow ? bestRow.n : '')}</div></div>
 <div class="rp-kpi"><div class="rp-kpi-v">${fmt(avg)}s</div><div class="rp-kpi-l">Media</div><div class="rp-kpi-s">peggiore ${fmt(worst)}s</div></div>
@@ -1009,7 +1004,23 @@ return `
 ${athList.length ? `<div class="rp-h2">Classifica atleti</div>
 <div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>Pos</th><th>Atleta</th><th style="text-align:right">Migliore</th><th style="text-align:right">Media</th><th style="text-align:right">Prove</th><th></th></tr></thead><tbody>${athRows}</tbody></table></div>` : ''}
 <div class="rp-h2">Tutte le prove</div>
-<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : ''}${marks.map(m => `<th style="text-align:right">${esc(m)} m</th>`).join('')}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>
+<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : ''}${marks.map(m => `<th style="text-align:right">${esc(m)} m</th>`).join('')}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>`;
+}
+
+function buildReportHTML(s) {
+const isNav = s.type === 'navetta', dists = distsOf(s), many = dists.length > 1;
+const d = new Date(s.date);
+const dateStr = d.toLocaleDateString('it-IT', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+const timeStr = d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
+return `
+<div class="rp-head">
+<div style="min-width:0">
+<div class="rp-brand"><span>G</span>GATETIMER · ${isNav ? 'NAVETTA' : 'SPRINT'}</div>
+<div class="rp-title">${esc(s.name)}</div>
+</div>
+<div class="rp-meta"><b>${esc(dateStr)}</b>ore ${timeStr}<br>${many ? 'Distanze' : 'Distanza'} ${dists.map(d => esc(distName(s, d))).join(' · ')}</div>
+</div>
+${dists.map(d => reportSection(s, d, many ? (isNav ? 'Navetta ' : 'Sprint ') + esc(distName(s, d)) : '')).join('')}
 <div class="rp-foot"><span>GateTimer · cronometraggio con fotocellula virtuale</span><span>Generato il ${new Date().toLocaleString('it-IT', {dateStyle:'short', timeStyle:'short'})}</span></div>`;
 }
 
@@ -1057,7 +1068,7 @@ el.innerHTML = all.map(x => {
 const d = new Date(x.date).toLocaleDateString('it-IT', {day:'2-digit', month:'2-digit', year:'2-digit'});
 const vals = x.times.map(t => parseFloat(t.time)).filter(n => !isNaN(n));
 const best = vals.length ? Math.min(...vals).toFixed(3) + 's' : '—';
-const dist = x.type === 'navetta' ? x.dist + '+' + x.dist + 'm' : x.dist + 'm';
+const dist = distsOf(x).map(d => distName(x, d)).join(', ');
 return `<div class="hist-sess"><div class="hist-sess-main"><div class="hist-sess-name">${esc(x.name || (x.type === 'navetta' ? 'Navetta' : 'Sprint') + ' ' + d)}</div><div class="hist-sess-sub">${x.type === 'navetta' ? '🔄 Navetta' : '📷 Sprint'} ${dist} · ${d} · ${x.times.length} prove · best ${best}</div></div><button class="hist-sess-btn" onclick="openSavedReport('${x.type}', ${x.id})">📄 PDF</button><button class="hist-sess-btn danger" onclick="deleteSavedSession('${x.type}', ${x.id})">🗑</button></div>`;
 }).join('');
 }
@@ -1086,8 +1097,8 @@ function getAthTimes(athName) {
 const sprint = JSON.parse(localStorage.getItem('gt_sprint_sessions') || '[]');
 const nav = JSON.parse(localStorage.getItem('gt_nav_sessions') || '[]');
 const all = [];
-sprint.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'sprint', dist:s.dist})));
-nav.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'navetta', dist:s.dist*2})));
+sprint.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'sprint', dist:t.dist || s.dist})));
+nav.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'navetta', dist:t.dist || s.dist*2})));
 return all.sort((a,b) => new Date(b.date) - new Date(a.date));
 }
 
@@ -1502,6 +1513,7 @@ vid.onloadedmetadata = () => { setNavState('ready'); navLinee.start(); };
 } catch(e) { alert('Camera non disponibile: ' + e.message); }
 }
 
+let navRunDist = 10;    // metri totali dell'ultima prova
 let navSplits = [];      // { d, time }: d = metri percorsi in tutto, ritorno compreso
 
 const navLinee = new LineeVideo({
@@ -1546,7 +1558,7 @@ function navStopTimerDisplay() { clearInterval(navTimerInterval); navTimerInterv
 
 function navShowResult(elapsed) {
 document.getElementById('nav-result-err').textContent = navPartialTime == null ? '⚠ linea del cono non raggiunta' : '';
-const totalDist = navDist * 2;
+const totalDist = navRunDist = navDist * 2;
 const speed = (totalDist / elapsed).toFixed(2);
 const kmh = (totalDist / elapsed * 3.6).toFixed(1);
 document.getElementById('nav-result-time').textContent = elapsed.toFixed(3);
@@ -1564,7 +1576,7 @@ const timeVal = document.getElementById('nav-result-time').textContent;
 const speedVal = document.getElementById('nav-result-speed').textContent;
 const partial = document.getElementById('nav-result-partial').textContent;
 const split = navPartialTime != null ? navPartialTime.toFixed(3) : '';
-const entry = { id: Date.now(), n: navSessionItems.length + 1, time: timeVal, speed: speedVal, dist: navDist * 2, partial, split, splits: navSplits, name: '' };
+const entry = { id: Date.now(), n: navSessionItems.length + 1, time: timeVal, speed: speedVal, dist: navRunDist, partial, split, splits: navSplits, name: '' };
 navSessionItems.push(entry);
 navRenderSessionList();
 navJustReset();
