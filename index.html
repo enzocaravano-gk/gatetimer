@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <meta name="theme-color" content="#07090f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%230066cc'/%3E%3Cstop offset='1' stop-color='%2300e5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M10 24V9M22 24V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css?v=12">
+<link rel="stylesheet" href="stile.css?v=13">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -794,9 +794,12 @@ const sugg = document.getElementById('ath-suggestions');
 if (sugg) sugg.innerHTML = buildAthSuggestions();
 }
 
+let assignRec = null;      // prova e distanza del tempo a cui si sta dando un nome
+
 function athSuggRow(a) {
+const r = assignRec && recordsOf(getAthTimes(a.name)).find(r => sameRec(r, assignRec));
 const n = a.name.replace(/"/g, '&quot;');
-return '<div onclick="document.getElementById(&quot;assign-name-input&quot;).value=&quot;' + n + '&quot;" style="padding:8px 12px;cursor:pointer;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)"><span>' + a.name + '</span>' + (a.best ? '<span style="font-family:var(--font-m);font-size:11px;color:var(--accent)">' + a.best + 's</span>' : '') + '</div>';
+return '<div onclick="document.getElementById(&quot;assign-name-input&quot;).value=&quot;' + n + '&quot;" style="padding:8px 12px;cursor:pointer;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)"><span>' + a.name + '</span>' + (r ? '<span style="font-family:var(--font-m);font-size:11px;color:var(--accent)">' + r.best.toFixed(3) + 's</span>' : '') + '</div>';
 }
 
 function openAssign(id) {
@@ -805,6 +808,7 @@ const t = sessionItems.find(x => x.id === id);
 if (!t) return;
 document.getElementById('assign-time-val').textContent = t.time + 's · ' + t.speed;
 document.getElementById('assign-name-input').value = t.name || '';
+assignRec = { type: 'sprint', dist: sessionItems.find(x => x.id === id)?.dist };
 suggSelectedTeam = null;
 const sugg = document.getElementById('ath-suggestions');
 if (athletes.length) {
@@ -828,10 +832,6 @@ if (!name) { closeAssign(); return; }
 const t = sessionItems.find(x => x.id === assigningId);
 if (t) {
 t.name = name;
-const ath = athletes.find(a => a.name === name);
-if (ath && (!ath.best || parseFloat(t.time) < parseFloat(ath.best))) {
-ath.best = t.time; saveAthDB();
-}
 renderSessionList();
 }
 closeAssign();
@@ -923,11 +923,6 @@ if (sprintSessionId == null) sprintSessionId = Date.now();
 const dist = sprintLinee.dist;
 const session = { id: sprintSessionId, name: inp.value.trim(), date: new Date(sprintSessionId).toISOString(), dist, type: 'sprint', times: sessionItems.map(t => ({...t})) };
 upsertSession('sprint', session);
-sessionItems.forEach(t => {
-if (!t.name) return;
-const ath = athletes.find(a => a.name === t.name);
-if (ath && (!ath.best || parseFloat(t.time) < parseFloat(ath.best))) { ath.best = t.time; saveAthDB(); }
-});
 openReport(session);
 }
 
@@ -938,11 +933,6 @@ if (!inp.value.trim()) inp.value = defaultSessionName('navetta');
 if (navSessionId == null) navSessionId = Date.now();
 const session = { id: navSessionId, name: inp.value.trim(), date: new Date(navSessionId).toISOString(), dist: navDist, type: 'navetta', times: navSessionItems.map(t => ({...t})) };
 upsertSession('navetta', session);
-navSessionItems.forEach(t => {
-if (!t.name) return;
-const ath = athletes.find(a => a.name === t.name);
-if (ath && (!ath.bestNav || parseFloat(t.time) < parseFloat(ath.bestNav))) { ath.bestNav = t.time; saveAthDB(); }
-});
 openReport(session);
 }
 
@@ -1099,8 +1089,22 @@ const nav = JSON.parse(localStorage.getItem('gt_nav_sessions') || '[]');
 const all = [];
 sprint.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'sprint', dist:t.dist || s.dist})));
 nav.forEach(s => s.times.filter(t=>t.name===athName).forEach(t => all.push({...t, date:s.date, type:'navetta', dist:t.dist || s.dist*2})));
-return all.sort((a,b) => new Date(b.date) - new Date(a.date));
+return all.sort((a,b) => new Date(b.date) - new Date(a.date) || b.n - a.n);
 }
+
+// record personali, uno per ogni prova e distanza: [{ type, dist, best, avg, n, date }]
+function recordsOf(times) {
+const by = {};
+times.forEach(t => {
+const v = parseFloat(t.time); if (isNaN(v)) return;
+const r = by[t.type + t.dist] || (by[t.type + t.dist] = { type: t.type, dist: t.dist, best: Infinity, sum: 0, n: 0 });
+if (v < r.best) { r.best = v; r.date = t.date; }
+r.sum += v; r.n++;
+});
+return Object.values(by).map(r => ({ ...r, avg: r.sum / r.n })).sort((a, b) => (a.type === 'navetta') - (b.type === 'navetta') || a.dist - b.dist);
+}
+const recName = r => (r.type === 'navetta' ? 'Navetta ' : 'Sprint ') + distName(r, r.dist);
+const sameRec = (a, b) => a.type === b.type && a.dist === b.dist;
 
 function renderTeams() {
 renderSquadPills();
@@ -1172,16 +1176,13 @@ el.innerHTML = filtered.map(a => {
 const team = teams.find(t => Number(t.id) === Number(a.teamId));
 const color = team ? team.color : '#888';
 const initials = a.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
-const times = getAthTimes(a.name);
-const spTimes = times.filter(t=>t.type==='sprint');
-const nvTimes = times.filter(t=>t.type==='navetta');
-const bestSp = spTimes.length ? Math.min(...spTimes.map(t=>parseFloat(t.time))).toFixed(3) : null;
-const bestNv = nvTimes.length ? Math.min(...nvTimes.map(t=>parseFloat(t.time))).toFixed(3) : null;
-return `<div class="ath-card" onclick="openAthDetail(${a.id})"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px"><div class="ath-avatar" style="background:${color}">${initials}</div><button onclick="event.stopPropagation();deleteAth(${a.id})" style="background:var(--red-dim);border:0;color:var(--red);border-radius:8px;width:30px;height:30px;font-size:12px;cursor:pointer">✕</button></div><div class="ath-name">${a.name}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${a.role ? `<span class="ath-tag">${a.role}</span>` : ''}${team ? `<span class="ath-tag" style="color:${color}">${team.name}</span>` : ''}</div>${(bestSp || bestNv) ? `<div class="ath-stats"><div><div class="as-val" style="color:var(--accent)">${bestSp || '—'}</div><div class="as-lbl">Sprint</div></div><div><div class="as-val" style="color:var(--green)">${bestNv || '—'}</div><div class="as-lbl">Navetta</div></div></div>` : '<div style="font-size:11px;color:var(--muted);margin-top:4px">Nessuna misurazione</div>'}</div>`;
+const recs = recordsOf(getAthTimes(a.name));
+return `<div class="ath-card" onclick="openAthDetail(${a.id})"><div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px"><div class="ath-avatar" style="background:${color}">${initials}</div><button onclick="event.stopPropagation();deleteAth(${a.id})" style="background:var(--red-dim);border:0;color:var(--red);border-radius:8px;width:30px;height:30px;font-size:12px;cursor:pointer">✕</button></div><div class="ath-name">${a.name}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${a.role ? `<span class="ath-tag">${a.role}</span>` : ''}${team ? `<span class="ath-tag" style="color:${color}">${team.name}</span>` : ''}</div>${recs.length ? `<div class="ath-recs">${recs.slice(0, 4).map(r => `<div><span>${recName(r)}</span><b class="${r.type}">${r.best.toFixed(3)}</b></div>`).join('')}${recs.length > 4 ? `<small>e altre ${recs.length - 4}</small>` : ''}</div>` : '<div style="font-size:11px;color:var(--muted);margin-top:4px">Nessuna misurazione</div>'}</div>`;
 }).join('');
 }
 
-function openAthDetail(id) {
+// sel: prova e distanza mostrate nei grafici; all'inizio quella dell'ultima misurazione
+function openAthDetail(id, sel) {
 selectedAthId = id;
 const a = athletes.find(x => x.id === id);
 if (!a) return;
@@ -1189,29 +1190,25 @@ const team = teams.find(t => Number(t.id) === Number(a.teamId));
 const color = team ? team.color : '#888';
 const initials = a.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
 const times = getAthTimes(a.name);
-const spTimes = times.filter(t=>t.type==='sprint');
-const nvTimes = times.filter(t=>t.type==='navetta');
-const bestSp = spTimes.length ? Math.min(...spTimes.map(t=>parseFloat(t.time))).toFixed(3) : '—';
-const bestNv = nvTimes.length ? Math.min(...nvTimes.map(t=>parseFloat(t.time))).toFixed(3) : '—';
-const avgSp = spTimes.length ? (spTimes.reduce((s,t)=>s+parseFloat(t.time),0)/spTimes.length).toFixed(3) : '—';
+const recs = recordsOf(times), cur = recs.find(r => sel ? sameRec(r, sel) : sameRec(r, times[0])), spTimes = cur ? times.filter(t => sameRec(t, cur) && !isNaN(parseFloat(t.time))) : [];
 let chartHtml = '';
 if (spTimes.length >= 2) {
 const pts = spTimes.slice(0,10).reverse();
 const maxT = Math.max(...pts.map(t=>parseFloat(t.time)));
 const minT = Math.min(...pts.map(t=>parseFloat(t.time)));
-chartHtml = `<div class="det-section"><div class="det-section-title">Progressione Sprint</div><div class="prog-chart">${pts.map((t,i) => { const v = parseFloat(t.time); const isBest = v === minT; const h = ((maxT-v)/(maxT-minT||1)*60 + 15); const d = new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}); const color2 = isBest ? 'var(--accent)' : 'var(--accent-soft)'; return `<div class="prog-col"><div class="prog-val" style="color:${isBest?'var(--accent)':'var(--muted)'}">${v.toFixed(2)}</div><div class="prog-bar-w"><div class="prog-bar" style="height:${h}px;background:${color2}"></div></div><div class="prog-date">${d}</div></div>`; }).join('')}</div></div>`;
+chartHtml = `<div class="det-section"><div class="det-section-title">Progressione · ${recName(cur)}</div><div class="prog-chart">${pts.map((t,i) => { const v = parseFloat(t.time); const isBest = v === minT; const h = ((maxT-v)/(maxT-minT||1)*60 + 15); const d = new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}); const color2 = isBest ? 'var(--accent)' : 'var(--accent-soft)'; return `<div class="prog-col"><div class="prog-val" style="color:${isBest?'var(--accent)':'var(--muted)'}">${v.toFixed(2)}</div><div class="prog-bar-w"><div class="prog-bar" style="height:${h}px;background:${color2}"></div></div><div class="prog-date">${d}</div></div>`; }).join('')}</div></div>`;
 }
 let compareHtml = '';
-if (team) {
+if (team && cur) {
 const peers = athletes.filter(x => Number(x.teamId) === Number(team.id));
-const peerData = peers.map(p => { const pt = getAthTimes(p.name).filter(t=>t.type==='sprint'); const best = pt.length ? Math.min(...pt.map(t=>parseFloat(t.time))) : null; return { name: p.name.split(' ')[0], best, isMe: p.id === id }; }).filter(p => p.best).sort((a,b) => a.best - b.best);
+const peerData = peers.map(p => { const best = recordsOf(getAthTimes(p.name)).find(r => sameRec(r, cur))?.best; return { name: p.name.split(' ')[0], best, isMe: p.id === id }; }).filter(p => p.best).sort((a,b) => a.best - b.best);
 if (peerData.length > 1) {
 const top = peerData[0].best;
-compareHtml = `<div class="det-section"><div class="det-section-title">Confronto squadra — Sprint</div>${peerData.map(p => `<div class="compare-row"><span class="compare-name" style="${p.isMe?'color:var(--accent);font-weight:800':''}">${p.name}</span><div class="compare-bar-wrap"><div class="compare-bar" style="width:${(top/p.best*100).toFixed(0)}%;background:${p.isMe?'var(--accent)':'var(--accent-soft)'}"></div></div><span class="compare-val" style="${p.isMe?'color:var(--accent)':''}">${p.best.toFixed(3)}s</span></div>`).join('')}</div>`;
+compareHtml = `<div class="det-section"><div class="det-section-title">Confronto squadra · ${recName(cur)}</div>${peerData.map(p => `<div class="compare-row"><span class="compare-name" style="${p.isMe?'color:var(--accent);font-weight:800':''}">${p.name}</span><div class="compare-bar-wrap"><div class="compare-bar" style="width:${(top/p.best*100).toFixed(0)}%;background:${p.isMe?'var(--accent)':'var(--accent-soft)'}"></div></div><span class="compare-val" style="${p.isMe?'color:var(--accent)':''}">${p.best.toFixed(3)}s</span></div>`).join('')}</div>`;
 }
 }
 const panel = document.getElementById('ath-det-panel');
-panel.innerHTML = `<div class="det-header"><div class="det-avatar" style="background:${color}">${initials}</div><div><div class="det-name">${a.name}</div><div class="det-sub">${[a.role, a.surname, team?team.name:''].filter(Boolean).join(' · ')}</div></div><button class="det-close" onclick="closeAthDetail()">✕</button></div><div class="det-body"><div class="det-actions"><button class="det-btn primary" onclick="editAthPanel(${id})">Modifica</button><button class="det-btn" onclick="exportAthCSV(${id})">CSV</button><button class="det-btn" onclick="exportAthPDF(${id})">PDF</button><button class="det-btn danger" onclick="deleteAth(${id})">Elimina</button></div><div class="det-stat-grid"><div class="det-stat"><div class="det-stat-val">${bestSp}</div><div class="det-stat-lbl">Best Sprint</div></div><div class="det-stat"><div class="det-stat-val green">${bestNv}</div><div class="det-stat-lbl">Best Navetta</div></div><div class="det-stat"><div class="det-stat-val orange">${avgSp}</div><div class="det-stat-lbl">Media Sprint</div></div></div>${chartHtml}<div class="det-section"><div class="det-section-title">Dati Personali</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--text2)">${a.dob ? `<div>📅 ${a.dob}</div>` : ''}${a.pob ? `<div>📍 ${a.pob}</div>` : ''}${a.phone ? `<div>📞 ${a.phone}</div>` : ''}</div></div><div class="det-section"><div class="det-section-title">Storico misurazioni (${times.length})</div>${times.length ? times.slice(0,20).map(t => { const d = new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'}); return `<div class="det-hist-row"><span class="det-hist-date">${d}</span><span class="det-hist-time">${t.time}s</span><span class="det-hist-speed">${t.speed||''}</span><span class="det-hist-dist">${t.dist}m</span><span class="det-hist-type">${t.type}</span></div>`; }).join('') : '<div style="padding:12px;color:var(--muted);font-size:13px;">Nessuna misurazione salvata</div>'}</div>${compareHtml}</div>`;
+panel.innerHTML = `<div class="det-header"><div class="det-avatar" style="background:${color}">${initials}</div><div><div class="det-name">${a.name}</div><div class="det-sub">${[a.role, a.surname, team?team.name:''].filter(Boolean).join(' · ')}</div></div><button class="det-close" onclick="closeAthDetail()">✕</button></div><div class="det-body"><div class="det-actions"><button class="det-btn primary" onclick="editAthPanel(${id})">Modifica</button><button class="det-btn" onclick="exportAthCSV(${id})">CSV</button><button class="det-btn" onclick="exportAthPDF(${id})">PDF</button><button class="det-btn danger" onclick="deleteAth(${id})">Elimina</button></div>${recs.length ? `<div class="det-section"><div class="det-section-title">Record personali</div><div class="rec-list">${recs.map(r => `<button class="rec-row ${r === cur ? 'on' : ''}" onclick="openAthDetail(${id}, {type:'${r.type}', dist:${r.dist}})"><span class="rec-name">${recName(r)}</span><b class="${r.type}">${r.best.toFixed(3)}</b><small>media ${r.avg.toFixed(3)} · ${r.n} ${r.n === 1 ? 'prova' : 'prove'} · ${new Date(r.date).toLocaleDateString('it-IT', {day:'2-digit',month:'2-digit',year:'2-digit'})}</small></button>`).join('')}</div></div>` : ''}${chartHtml}<div class="det-section"><div class="det-section-title">Dati Personali</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--text2)">${a.dob ? `<div>📅 ${a.dob}</div>` : ''}${a.pob ? `<div>📍 ${a.pob}</div>` : ''}${a.phone ? `<div>📞 ${a.phone}</div>` : ''}</div></div><div class="det-section"><div class="det-section-title">Storico misurazioni (${times.length})</div>${times.length ? times.slice(0,20).map(t => { const d = new Date(t.date).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'}); return `<div class="det-hist-row"><span class="det-hist-date">${d}</span><span class="det-hist-time">${t.time}s</span><span class="det-hist-speed">${t.speed||''}</span><span class="det-hist-dist">${t.dist}m</span><span class="det-hist-type">${t.type}</span></div>`; }).join('') : '<div style="padding:12px;color:var(--muted);font-size:13px;">Nessuna misurazione salvata</div>'}</div>${compareHtml}</div>`;
 document.getElementById('ath-det-overlay').classList.add('open');
 }
 
@@ -1265,11 +1262,10 @@ const a = athletes.find(x => x.id === id);
 if (!a) return;
 const times = getAthTimes(a.name);
 const team = teams.find(t => Number(t.id) === Number(a.teamId));
-const bestS = a.best || '—';
-const bestN = a.bestNav || '—';
+const recs = recordsOf(times);
 const rows = times.slice(0,30).map(t => { const d = new Date(t.date).toLocaleDateString('it-IT'); return `<tr><td>${d}</td><td>${t.type}</td><td>${t.dist}m</td><td><strong>${t.time}s</strong></td><td>${t.speed||'—'}</td></tr>`; }).join('');
 const win = window.open('', '_blank');
-win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>GateTimer — ${a.name}</title><style>body{font-family:Arial,sans-serif;padding:30px;max-width:700px;margin:0 auto}h1{font-size:24px;margin-bottom:4px}.sub{color:#666;font-size:13px;margin-bottom:20px}.kpi{display:flex;gap:14px;margin-bottom:20px}.k{background:#f5f7fa;border-radius:8px;padding:12px 16px;flex:1;text-align:center}.kv{font-size:22px;font-weight:700;color:#0077aa}.kl{font-size:10px;color:#888;text-transform:uppercase}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#0077aa;color:#fff;padding:7px;text-align:left}td{padding:6px 8px;border-bottom:1px solid #eee}@media print{button{display:none}}</style></head><body><h1>${a.name}</h1><div class="sub">${a.role||'Atleta'}${a.surname?' '+a.surname:''}${team?' · '+team.name:''} — GateTimer</div><div class="kpi"><div class="k"><div class="kv">${bestS}s</div><div class="kl">Best Sprint</div></div><div class="k"><div class="kv">${bestN}s</div><div class="kl">Best Navetta</div></div><div class="k"><div class="kv">${times.length}</div><div class="kl">Misurazioni</div></div></div><table><thead><tr><th>Data</th><th>Tipo</th><th>Distanza</th><th>Tempo</th><th>Velocità</th></tr></thead><tbody>${rows}</tbody></table><br><button onclick="window.print()">🖨️ Stampa / Salva PDF</button></body></html>`);
+win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>GateTimer — ${a.name}</title><style>body{font-family:Arial,sans-serif;padding:30px;max-width:700px;margin:0 auto}h1{font-size:24px;margin-bottom:4px}.sub{color:#666;font-size:13px;margin-bottom:20px}.kpi{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:20px}.k{background:#f5f7fa;border-radius:8px;padding:12px 16px;flex:1;min-width:130px;text-align:center}.kv{font-size:22px;font-weight:700;color:#0077aa}.kl{font-size:10px;color:#888;text-transform:uppercase}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#0077aa;color:#fff;padding:7px;text-align:left}td{padding:6px 8px;border-bottom:1px solid #eee}@media print{button{display:none}}</style></head><body><h1>${a.name}</h1><div class="sub">${a.role||'Atleta'}${a.surname?' '+a.surname:''}${team?' · '+team.name:''} — GateTimer</div><div class="kpi">${recs.map(r => `<div class="k"><div class="kv">${r.best.toFixed(3)}s</div><div class="kl">Record ${recName(r)}</div></div>`).join('')}<div class="k"><div class="kv">${times.length}</div><div class="kl">Misurazioni</div></div></div><table><thead><tr><th>Data</th><th>Tipo</th><th>Distanza</th><th>Tempo</th><th>Velocità</th></tr></thead><tbody>${rows}</tbody></table><br><button onclick="window.print()">🖨️ Stampa / Salva PDF</button></body></html>`);
 win.document.close();
 }
 
@@ -1335,8 +1331,6 @@ id: Date.now(),
 name: name,
 surname: surname,
 teamId: teamId ? Number(teamId) : null,
-best: null,
-bestNav: null,
 role: role,
 dob: dob,
 pob: pob,
@@ -1465,8 +1459,6 @@ id: Date.now() + Math.random(),
 name: name,
 surname: surnameIdx ? (row[surnameIdx] || '') : '',
 teamId: teamId,
-best: null,
-bestNav: null,
 role: roleIdx ? (row[roleIdx] || '') : '',
 dob: dobIdx ? (row[dobIdx] || '') : '',
 pob: pobIdx ? (row[pobIdx] || '') : '',
@@ -1632,6 +1624,7 @@ const t = navSessionItems.find(x => x.id === id);
 if (!t) return;
 document.getElementById('assign-time-val').textContent = t.time + 's - ' + t.dist + 'm';
 document.getElementById('assign-name-input').value = t.name || '';
+assignRec = { type: 'navetta', dist: t.dist };
 suggSelectedTeam = null;
 const sugg = document.getElementById('ath-suggestions');
 if (athletes.length) {
@@ -1651,10 +1644,6 @@ if (window._navAssigning) {
 const t = navSessionItems.find(x => x.id === navAssigningId);
 if (t) {
 t.name = name;
-const ath = athletes.find(a => a.name === name);
-if (ath && (!ath.bestNav || parseFloat(t.time) < parseFloat(ath.bestNav))) {
-ath.bestNav = t.time; saveAthDB();
-}
 navRenderSessionList();
 }
 window._navAssigning = false;

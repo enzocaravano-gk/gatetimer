@@ -21,7 +21,7 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 - Bip sonori e vibrazione a ogni passaggio (altoparlante nell'intestazione).
 - Tema chiaro ad alto contrasto per l'uso all'aperto (sole nell'intestazione).
 - Sessioni con nome, report PDF con anteprima e storico delle sessioni.
-- Anagrafica atleti e squadre, importazione da Excel/CSV.
+- Anagrafica atleti e squadre con un record per ogni prova e distanza, importazione da Excel/CSV.
 
 I dati restano solo sul dispositivo su cui vengono registrati (memoria del browser).
 
