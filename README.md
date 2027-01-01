@@ -6,19 +6,18 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 
 ## Come si usa
 1. Apri il link da tablet, telefono o computer e consenti l'accesso alla camera.
-2. Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Lascia almeno un metro visibile prima e dopo le linee.
-3. Imposta la distanza reale e appoggia ogni linea **a terra**: un estremo sul bordo vicino della corsia, uno su quello lontano. Due cinesini per linea aiutano; mentre trascini, una lente ingrandisce il punto.
-4. Ogni linea si sposta intera trascinando un punto qualsiasi della sua figura; i due cerchi ne regolano gli estremi. Le due linee sono indipendenti.
-5. Lascia libera la corsia un istante (l'app legge lo sfondo), poi si parte. In basso a destra vedi la precisione attesa da quella posizione.
+2. Metti il dispositivo fermo su un cavalletto, di lato alla corsia, con tutto il percorso in vista.
+3. Trascina START e STOP dove vuoi far partire e fermare il tempo. Ogni linea si muove da sola.
+4. Se servono intertempi premi **+ Intertempo**: compare una linea in più da trascinare; la sua distanza si cambia nel pannello.
+5. Scrivi la distanza totale e si parte: il tempo scatta quando il corpo raggiunge la linea.
 
 ## Funzioni
-- **Sprint:** START → STOP.
+- **Sprint:** START → intertempi (fino a 6) → STOP.
 - **Navetta:** START → CONO (tempo di andata) → ritorno su START.
-- **Specchia, Scambia linee, Linee da capo:** pulsanti in alto a destra sul video. Con la camera frontale l'immagine è a specchio, con quella posteriore no; la scelta fatta con Specchia viene ricordata.
-- **Precisione ridotta:** se i 4 punti non descrivono una corsia credibile, o l'atleta è così vicino che non si vedono i piedi, il tempo scatta quando il corpo copre la linea. È meno preciso e non distingue bene chi passa fuori corsia.
 - **Dal vivo o da un video:** apri una ripresa già fatta (camera ferma, anche al rallentatore), sistema le linee e premi Analizza.
-- Linee con prospettiva: dai 4 punti a terra si ricava la posizione della camera e il tempo scatta quando il busto attraversa la linea. Chi passa fuori corsia viene ignorato.
-- Tempo interpolato tra i fotogrammi, con contatore fps e precisione stimata.
+- **Specchia:** con la camera frontale l'immagine è a specchio, con quella posteriore no; la scelta viene ricordata.
+- Tempo interpolato tra i fotogrammi, con contatore fps.
+- Le linee reagiscono a chiunque le attraversi, anche dietro la corsia: tieni libero lo sfondo. Se la camera è molto di sbieco la precisione cala.
 - Bip sonori e vibrazione a ogni passaggio (altoparlante nell'intestazione).
 - Tema chiaro ad alto contrasto per l'uso all'aperto (sole nell'intestazione).
 - Sessioni con nome, report PDF con anteprima e storico delle sessioni.
@@ -27,7 +26,7 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 I dati restano solo sul dispositivo su cui vengono registrati (memoria del browser).
 
 ## Sviluppo
-Nessun passaggio di build: `index.html` (app), `linee.js` (prospettiva e rilevamento), `stile.css` (aspetto, in linea con SPORTHUB+) e `fonts/` (Bebas Neue, DM Sans, JetBrains Mono, licenza SIL OFL). Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
+Nessun passaggio di build: `index.html` (app), `linee.js` (rilevamento), `stile.css` (aspetto, in linea con SPORTHUB+) e `fonts/` (Bebas Neue, DM Sans, JetBrains Mono, licenza SIL OFL). Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
 
 ```bash
 python3 -m http.server 8765

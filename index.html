@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <meta name="theme-color" content="#07090f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%230066cc'/%3E%3Cstop offset='1' stop-color='%2300e5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M10 24V9M22 24V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css?v=9">
+<link rel="stylesheet" href="stile.css?v=10">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -82,7 +82,7 @@
 <svg class="hero-lane" aria-hidden="true"><use href="#lane"/></svg>
 <div class="hero-card">
 <h2>Cronometra uno sprint</h2>
-<p>Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Poi appoggia le due linee a terra.</p>
+<p>Metti il dispositivo su un cavalletto, di lato alla corsia, con tutto il percorso in vista. Poi trascina le linee dove vuoi prendere il tempo.</p>
 <div class="hero-btns">
 <button id="btn-start-cam" class="b cta big" onclick="startCamera()"><svg class="i"><use href="#i-cam"/></svg>Attiva camera</button>
 <button class="b big" onclick="sprintLinee.pick()"><svg class="i"><use href="#i-film"/></svg>Apri un video</button>
@@ -93,12 +93,12 @@
 <canvas id="canvas-overlay" class="lines-canvas"></canvas>
 <div class="lines-msg" id="lines-msg"></div>
 <div class="fps-badge" id="fps-badge"></div>
-<div id="timer-display" class="timer"><div id="timer-value" class="timer-v">0.000</div><div class="kick">secondi</div></div>
+<div id="timer-display" class="timer"><div id="timer-value" class="timer-v">0.000</div><div class="kick">secondi</div><div id="timer-splits"></div></div>
 <div id="result-overlay" class="result">
 <div class="kick">Tempo finale</div>
 <div class="result-time" id="result-time-val">0.000</div>
 <div id="result-speed-val" class="result-speed"></div>
-<div id="result-err" class="result-err"></div>
+<div id="result-splits" class="result-splits"></div>
 <div class="result-actions">
 <button class="b big btn-ghost" onclick="justReset();sprintLinee.rewind()"><svg class="i"><use href="#i-redo"/></svg>Ripeti</button>
 <button class="b cta big btn-primary" onclick="saveAndReset()">Salva tempo</button>
@@ -117,7 +117,8 @@
 <div id="session-list"></div>
 </div>
 <div class="side-controls">
-<div class="ctrl-row"><label class="ctrl-lbl" for="distance-input">Distanza</label><input type="number" class="field" id="distance-input" oninput="sprintLinee.setDistance(+this.value)" value="10" min="1" max="200" step="0.5"><span class="ctrl-lbl">m</span></div>
+<div class="ctrl-row"><label class="ctrl-lbl" for="distance-input">Distanza</label><input type="number" class="field" id="distance-input" onchange="sprintLinee.setDistance(+this.value)" value="10" min="1" max="200" step="0.5"><span class="ctrl-lbl">m</span></div>
+<div id="splits"></div>
 <div class="ctrl-row"><label class="ctrl-lbl" for="sensitivity">Sensibilità</label><input type="range" id="sensitivity" min="10" max="60" value="30"></div>
 <div class="ctrl-row">
 <button class="b grow" id="btn-cam" style="display:none" onclick="startCamera()" title="Attiva la camera" aria-label="Attiva la camera"><svg class="i"><use href="#i-cam"/></svg></button>
@@ -139,7 +140,7 @@
 <svg class="hero-lane" aria-hidden="true"><use href="#lane"/></svg>
 <div class="hero-card">
 <h2>Cronometra una navetta</h2>
-<p>Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Poi appoggia le due linee a terra.</p>
+<p>Metti il dispositivo su un cavalletto, di lato alla corsia, con tutto il percorso in vista. Poi trascina le linee dove vuoi prendere il tempo.</p>
 <div class="hero-btns">
 <button class="b cta big" onclick="startNavCamera()"><svg class="i"><use href="#i-cam"/></svg>Attiva camera</button>
 <button class="b big" onclick="navLinee.pick()"><svg class="i"><use href="#i-film"/></svg>Apri un video</button>
@@ -246,7 +247,7 @@
 </div>
 </div>
 
-<script src="linee.js?v=7"></script>
+<script src="linee.js?v=8"></script>
 <script>
 const video = document.getElementById('video');
 let stream = null;
@@ -256,57 +257,64 @@ let timerInterval = null;
 let history = [];
 
 // ══ LINEE SUL VIDEO (condivise da sprint e navetta) ══
-// Ogni linea ha due estremi da appoggiare a terra, ai due lati della corsia.
-// Il calcolo della prospettiva e del passaggio sta in linee.js.
-const LINE_COLORS = ['#00e676', '#ff5252'];
-const DEFAULT_CORNERS = [[.13, .77], [.19, .69], [.81, .69], [.87, .77]];
+// Ogni linea si sposta di lato trascinandola. Il rilevamento sta in linee.js.
+const LINE_COLORS = ['#00e676', '#ff5252', '#ffd600'];
 
 class LineeVideo {
-// o: { mode, key, video, canvas, msg, fps, sens, labels, dist, onEvent, onReady }
+// o: { mode, key, video, canvas, msg, fps, sens, labels, dist, onEvent, onCancel, onOpen }
 constructor(o) {
 Object.assign(this, o);
 this.ctx = this.canvas.getContext('2d');
-this.rois = [0, 1].map(() => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d', { willReadFrequently: true }) }; });
-this.corners = DEFAULT_CORNERS.map(p => [...p]);
-try { const v = JSON.parse(localStorage.getItem(this.key)); if (Array.isArray(v) && v.length === 4 && v.flat().every(n => n >= 0 && n <= 1)) this.corners = v; } catch(e) {}
-this.flash = [0, 0]; this.drag = null; this.note = '';
+this.xs = [.12, .88];            // START e STOP, in frazione della larghezza del video
+this.splits = [];                // intertempi: { x, d, auto }, d = metri dalla partenza
+try {
+const v = JSON.parse(localStorage.getItem(this.key)), ok = n => n >= 0 && n <= 1;
+if (v && v.xs.length === 2 && v.xs.every(ok) && v.splits.every(q => ok(q.x) && q.d > 0)) {
+this.xs = v.xs;
+if (this.mode === 'sprint') { this.splits = v.splits; if (v.dist > 0) this.dist = v.dist; }
+}
+} catch(e) {}
+this.cells = []; this.flash = []; this.drag = null; this.note = '';
 const c = this.canvas;
 c.addEventListener('pointerdown', e => this.down(e));
 c.addEventListener('pointermove', e => this.move(e));
 ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => this.up()));
+this.slow = 1; this.flip = false; this.build(); this.buildBar(); this.buildTools();
 new ResizeObserver(() => this.layout()).observe(c.parentElement);
-this.slow = 1; this.flip = false; this.buildBar(); this.buildTools();
 }
 start() {
 if (this.stop) this.stop();
 this.layout(); this.build();
 const fps = makeFpsMeter(this.fps);
 this.stop = runFrameLoop(this.video, ms => {
-if (this.video.readyState < 2) return;
-// scheda nascosta: al ritorno si rilegge lo sfondo
-if (!this.canvas.offsetParent) { this.away = true; return; }
-if (this.away) { this.away = false; this.relearn(); }
+if (this.video.readyState < 2 || !this.canvas.offsetParent) return;
 if (this.file) {
 this.seek.value = this.video.currentTime; this.clock.textContent = this.video.currentTime.toFixed(2) + 's';
 ms /= this.slow; this.ms = ms;
 if (!this.playing) { this.draw(); return; }
 }
 fps(ms);
-if (this.crono.ok && !this.drag) this.analyse(ms / 1000);
+if (!this.drag) this.analyse(ms);
 this.draw();
 }, () => !!this.file);
 }
 now() { return this.file ? this.ms : performance.now(); }
 
-// ── specchio, verso di corsa, linee da capo ──
+// tutte le linee, nell'ordine usato dal motore: partenza, arrivo, intertempi
+get all() { return [...this.xs, ...this.splits.map(q => q.x)]; }
+label(i) { return i < 2 ? this.labels[i] : this.splits[i-2].d + ' m'; }
+
 buildTools() {
 const t = document.createElement('div'); t.className = 'tools';
-t.innerHTML = [['flip', 'Specchia', 'Specchia l’immagine'], ['swap', 'Scambia linee', 'Scambia le due linee, se si corre nell’altro verso'], ['redo', 'Linee da capo', 'Rimetti le linee al posto iniziale']].map(([i, n, d]) => '<button title="' + d + '" aria-label="' + d + '"><svg class="i"><use href="#i-' + i + '"/></svg><span>' + n + '</span></button>').join('');
+t.innerHTML = '<button title="Specchia l’immagine" aria-label="Specchia l’immagine"><svg class="i"><use href="#i-flip"/></svg><span>Specchia</span></button>'
++ (this.mode === 'sprint' ? '<button title="Aggiungi una linea di intertempo" aria-label="Aggiungi una linea di intertempo"><svg class="i"><use href="#i-plus"/></svg><span>Intertempo</span></button>' : '');
 this.canvas.parentElement.appendChild(t); this.tools = t;
-const act = f => () => { if (this.running || this.btn.disabled) return; this.pause(); f(); this.build(); this.draw(); this.save(); };
-t.children[0].onclick = act(() => { this.setFlip(!this.flip); if (!this.file) try { localStorage.setItem('gt-specchio', this.flip ? '1' : '0'); } catch(e) {} });
-t.children[1].onclick = act(() => this.corners.reverse());
-t.children[2].onclick = act(() => { this.corners = DEFAULT_CORNERS.map(p => [...p]); });
+t.children[0].onclick = () => {
+if (this.running) return;
+this.setFlip(!this.flip); this.build(); this.draw();
+if (!this.file) try { localStorage.setItem('gt-specchio', this.flip ? '1' : '0'); } catch(e) {}
+};
+if (t.children[1]) t.children[1].onclick = () => this.addSplit();
 }
 setFlip(on) { this.flip = on; this.video.style.transform = on ? 'scaleX(-1)' : 'none'; this.tools.children[0].classList.toggle('on', on); }
 // webcam e camera frontale si vedono come in uno specchio, quella posteriore no; la scelta dell'utente prevale
@@ -315,7 +323,39 @@ let pref = null; try { pref = localStorage.getItem('gt-specchio'); } catch(e) {}
 const back = stream.getVideoTracks()[0]?.getSettings?.().facingMode === 'environment';
 this.setFlip(pref != null ? pref === '1' : !back);
 }
-save() { try { localStorage.setItem(this.key, JSON.stringify(this.corners)); } catch(e) {} }
+save() { try { localStorage.setItem(this.key, JSON.stringify({ xs: this.xs, splits: this.splits, dist: this.dist })); } catch(e) {} }
+
+// ── intertempi ──
+// la linea nuova va dove dovrebbe cadere quella distanza fra START e STOP; poi si può trascinare
+place(d) { return this.xs[0] + (this.xs[1] - this.xs[0]) * d / this.dist; }
+addSplit() {
+if (this.running || this.splits.length >= 6) return;
+const used = this.splits.map(q => q.d); let d = 5;
+while (used.includes(d)) d += 5;
+if (d >= this.dist) {                            // niente più multipli di 5: a metà del tratto più lungo
+const p = [0, ...used, this.dist].sort((a, b) => a - b); let g = 0;
+p.forEach((v, i) => { if (i && v - p[i-1] > g) { g = v - p[i-1]; d = Math.round((v + p[i-1]) * 5) / 10; } });
+if (g < 1) return;
+}
+this.splits.push({ d, x: this.place(d), auto: true }); this.changed();
+}
+delSplit(i) { if (this.running) return; this.splits.splice(i, 1); this.changed(); }
+setSplit(i, d) {
+const q = this.splits[i];
+if (!this.running && d > 0 && d < this.dist && !this.splits.some((o, k) => k !== i && o.d === d)) { q.d = d; if (q.auto) q.x = this.place(d); }
+this.changed();
+}
+setDistance(d) {
+if (!(d > 0)) return;
+if (this.running) this.abort();
+this.dist = d; this.splits = this.splits.filter(q => q.d < d);
+this.splits.forEach(q => { if (q.auto) q.x = this.place(q.d); });
+this.changed();
+}
+changed() {
+this.splits.sort((a, b) => a.d - b.d);
+this.pause(); this.build(); this.draw(); this.save(); if (this.onSplits) this.onSplits();
+}
 
 // ── video registrato ──
 buildBar() {
@@ -324,19 +364,19 @@ bar.innerHTML = '<button class="play">▶ Analizza</button><input type="range" m
 this.canvas.parentElement.appendChild(bar);
 [this.btn, this.seek, this.clock, this.sel] = bar.children;
 this.btn.onclick = () => this.playing ? this.pause() : this.play();
-this.seek.oninput = () => { this.pause(); this.abort(); this.video.currentTime = +this.seek.value; };
+this.seek.oninput = () => { this.pause(); this.abort(); this.crono.clear(); this.video.currentTime = +this.seek.value; };
 this.sel.onchange = () => { this.pause(); this.abort(); this.slow = +this.sel.value; };
 bar.children[4].onclick = () => this.closeFile();
 this.input = document.createElement('input'); this.input.type = 'file'; this.input.accept = 'video/*'; this.input.style.display = 'none'; document.body.appendChild(this.input);
 this.input.onchange = () => { const f = this.input.files[0]; this.input.value = ''; if (f) this.openFile(f); };
-this.video.addEventListener('ended', () => { if (!this.file || !this.playing) return; this.pause(); this.abort(); this.note = 'Fine del video: nessun passaggio completo trovato da qui in poi'; this.draw(); });
+this.video.addEventListener('ended', () => { if (!this.file || !this.playing) return; this.pause(); this.abort(); this.note = 'Fine del video: nessun arrivo trovato da qui in poi'; this.draw(); });
 }
 pick() { if (!this.running || this.file) this.input.click(); }
 openFile(f) {
 this.pause(); this.abort(); this.stopStream();
 if (this.file) URL.revokeObjectURL(this.file);
 const v = this.video;
-v.srcObject = null; this.file = URL.createObjectURL(f); this.learned = false; this.ms = 0; this.from = 0;
+v.srcObject = null; this.file = URL.createObjectURL(f); this.ms = 0; this.from = 0;
 v.preload = 'auto'; v.style.display = 'block'; this.setFlip(false); this.empty.style.display = 'none';
 this.canvas.parentElement.classList.add('file-on'); 
 v.onerror = () => { if (!this.file) return; this.closeFile(); alert('Questo video non si può aprire in questo browser. Prova con un file MP4 (H.264).'); };
@@ -358,62 +398,55 @@ this.onOpen();
 }
 // la camera riprende il posto del file
 leaveFile() { if (this.file) this.closeFile(); this.empty.style.display = 'none'; }
-abort() { if (this.running) this.onEvent({ type: 'cancel', what: 'start' }); this.reset(); }
+abort() { if (this.running) this.onCancel(); this.reset(); }
 async play() {
 const v = this.video;
-if (!this.crono || !this.crono.ok || this.btn.disabled) return;
 if (this.crono.state === 'done') return;
-this.note = ''; this.btn.disabled = true;
-if (!this.learned) { this.msg.textContent = this.shown = 'Leggo lo sfondo del video…'; await this.learnFile(); }
+this.note = '';
 if (v.ended || v.duration - v.currentTime < .1) v.currentTime = 0;
 if (!this.running) this.from = v.currentTime;
 // a metà velocità si perdono meno fotogrammi; il tempo misurato resta quello del video
-v.playbackRate = .5; this.playing = true; this.btn.disabled = false; this.btn.textContent = '⏸ Pausa';
+v.playbackRate = .5; this.playing = true; this.btn.textContent = '⏸ Pausa';
 try { await v.play(); } catch(e) { this.pause(); }
 }
 pause() { if (!this.file) return; this.playing = false; this.video.pause(); this.btn.textContent = '▶ Analizza'; }
-rewind() { if (this.file) { this.pause(); this.video.currentTime = this.from; } }
-async learnFile() {
-const v = this.video, back = v.currentTime, k = this.crono, N = 15, got = [[], []], end = isFinite(v.duration) ? v.duration : 5;
-for (let i = 0; i < N; i++) {
-await new Promise(ok => { const t = setTimeout(ok, 1500); v.addEventListener('seeked', () => { clearTimeout(t); ok(); }, { once: true }); v.currentTime = end * (i + .5) / N; });
-this.grab().forEach((d, j) => got[j].push(d));
-}
-await new Promise(ok => { const t = setTimeout(ok, 1500); v.addEventListener('seeked', () => { clearTimeout(t); ok(); }, { once: true }); v.currentTime = back; });
-if (k === this.crono) { k.lines.forEach((l, j) => l.learnFrom(got[j])); this.learned = true; this.wasReady = true; }
-}
-setDistance(d) { this.dist = d; this.pause(); if (this.running) this.abort(); if (this.stop) { this.build(); this.draw(); } }
+rewind() { if (this.file) { this.pause(); this.crono.clear(); this.video.currentTime = this.from; } }
+
 build() {
-const v = this.video;
-this.crono = new Linee.Cronometro(this.corners, this.dist > 0 ? this.dist : 10, v.videoWidth || 1280, v.videoHeight || 720, this.mode);
-if (this.crono.ok) this.crono.lines.forEach((l, i) => { this.rois[i].c.width = l.roi.rw; this.rois[i].c.height = l.roi.rh; });
-this.wasReady = false; this.note = ''; this.learned = false;
+const n = this.all.length;
+this.crono = new Linee.Cronometro(n, this.mode); this.note = '';
+while (this.cells.length < n) {
+const c = document.createElement('canvas'); c.width = Linee.COLS; c.height = Linee.ROWS;
+this.cells.push(c.getContext('2d', { willReadFrequently: true }));
 }
-relearn() { if (!this.file && this.crono && this.crono.ok && this.crono.state !== 'run') { this.crono.lines.forEach(l => l.learn()); this.wasReady = false; } }
-reset() { this.flash = [0, 0]; if (this.crono && this.crono.ok) this.crono.reset(); }
-get running() { return !!(this.crono && this.crono.ok && (this.crono.state === 'run' || this.crono.pend)); }
+}
+reset() { this.flash = []; this.crono.reset(); }
+get running() { return this.crono.state === 'run'; }
 
 // disegna un ritaglio del video così come lo si vede, specchiato o no
 paint(x, sx, sy, sw, sh, dx, dy, dw, dh) {
 if (!this.flip) { x.drawImage(this.video, sx, sy, sw, sh, dx, dy, dw, dh); return; }
 x.save(); x.translate(dx + dw, dy); x.scale(-1, 1); x.drawImage(this.video, this.video.videoWidth - sx - sw, sy, sw, sh, 0, 0, dw, dh); x.restore();
 }
+// la striscia di immagine attorno a ogni linea
 grab() {
-return this.crono.lines.map((l, i) => {
-const r = l.roi, x = this.rois[i].x;
-this.paint(x, r.x, r.y, r.w, r.h, 0, 0, r.rw, r.rh);
-return x.getImageData(0, 0, r.rw, r.rh).data;
+const { COLS, ROWS, HALF, TOP, BOTTOM } = Linee, W = this.video.videoWidth, H = this.video.videoHeight;
+return this.all.map((x, i) => {
+const c = this.cells[i]; c.clearRect(0, 0, COLS, ROWS);
+const a = Math.max(0, x - HALF), b = Math.min(1, x + HALF), k = COLS / (2 * HALF);
+this.paint(c, a * W, TOP * H, (b - a) * W, (BOTTOM - TOP) * H, (a - x + HALF) * k, 0, (b - a) * k, ROWS);
+return c.getImageData(0, 0, COLS, ROWS).data;
 });
 }
 analyse(t) {
-for (const e of this.crono.update(this.grab(), t, parseInt(this.sens.value) * .8)) {
-if (e.type === 'pass') this.flash[e.what === 'finish' && this.mode !== 'navetta' ? 1 : 0] = performance.now();
-if (e.type === 'turn') this.flash[1] = performance.now();
-if (e.type === 'moved') { this.note = 'La camera si è mossa: ricontrolla le linee'; this.wasReady = false; }
-else this.onEvent(e);
+// cursore a destra = più sensibile
+for (const e of this.crono.update(this.grab(), t, 10 + (60 - this.sens.value) * .5)) {
+const i = e.type === 'split' ? e.i + 2 : e.type === 'turn' || (e.type === 'finish' && this.mode === 'sprint') ? 1 : 0;
+this.flash[i] = performance.now();
+if (e.type === 'split') e.d = this.splits[e.i].d;
+this.onEvent(e);
 if (e.type === 'finish') this.pause();
 }
-if (this.crono.ready && !this.wasReady) { this.wasReady = true; this.onReady(); }
 }
 
 // canvas esattamente sopra al video visibile (che è intero, non ritagliato)
@@ -427,100 +460,60 @@ this.w = w; this.h = h; this.k = k;
 if (this.stop) this.draw();
 }
 
-at(e) { const r = this.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
-hit([x, y]) {
-const d = (a, b) => Math.hypot((a[0] - b[0]) * this.w, (a[1] - b[1]) * this.h);
-let best = null, bd = 26;
-this.corners.forEach((c, i) => { const q = d(c, [x, y]); if (q < bd) { bd = q; best = [i]; } });
-if (best) return best;
-// dentro la figura, o vicino al segmento a terra: si sposta tutta la linea
-const px = x * this.w, py = y * this.h;
-for (const ids of [[0, 1], [3, 2]]) {
-const q = this.shape(...ids), xs = q.map(p => p[0]), m = Math.max(0, (48 - (Math.max(...xs) - Math.min(...xs))) / 2) + 6;
-if (px > Math.min(...xs) - m && px < Math.max(...xs) + m && py > Math.min(...q.map(p => p[1])) - 34 && py < Math.max(...q.map(p => p[1])) + 20) return ids;
+
+// linea sotto il dito: basta essere vicini, a qualsiasi altezza
+hit(e) {
+const r = this.canvas.getBoundingClientRect(), x = e.clientX - r.left; let best = -1, bd = Math.max(30, this.w * .05);
+this.all.forEach((v, i) => { const d = Math.abs(v * this.w - x); if (d <= bd) { bd = d; best = i; } });
+return best;
 }
-return null;
-}
-// figura di una linea: dipende solo dai suoi due punti
-shape(a, b) {
-const g = i => { const [x, y] = this.corners[i]; return [x * this.w, y * this.h]; }, up = i => { const [x, y] = this.corners[i]; return [x * this.w, (y - Linee.postHeight(y)) * this.h]; };
-return [g(a), g(b), up(b), up(a)];
+setX(i, x) {
+x = Math.max(.02, Math.min(.98, x));
+if (i < 2) this.xs[i] = x;
+else Object.assign(this.splits[i-2], { x, auto: false });
 }
 down(e) {
-if (!this.stop || this.running || this.btn.disabled) return;
-this.pause();
-const p = this.at(e), ids = this.hit(p); if (!ids) return;
-e.preventDefault(); this.canvas.setPointerCapture(e.pointerId);
-this.drag = { ids, p, from: ids.map(i => [...this.corners[i]]) };
-this.draw();
+if (!this.stop || this.running || this.drag) return;
+const i = this.hit(e); if (i < 0) return;
+this.pause(); e.preventDefault(); this.canvas.setPointerCapture(e.pointerId);
+this.drag = { i, x0: e.clientX, from: this.all[i] }; this.draw();
 }
 move(e) {
-const p = this.at(e);
-if (!this.drag) { this.canvas.classList.toggle('grab', !this.running && !!this.hit(p)); return; }
-const d = this.drag;
-// lo spostamento si ferma al bordo senza deformare la linea
-const s = [0, 1].map(a => Math.max(-Math.min(...d.from.map(q => q[a])), Math.min(1 - Math.max(...d.from.map(q => q[a])), p[a] - d.p[a])));
-d.ids.forEach((i, n) => { this.corners[i] = [d.from[n][0] + s[0], d.from[n][1] + s[1]]; });
-this.build(); this.draw();
+if (!this.drag) { this.canvas.classList.toggle('grab', !this.running && this.hit(e) >= 0); return; }
+this.setX(this.drag.i, this.drag.from + (e.clientX - this.drag.x0) / this.w); this.draw();
 }
-up() {
-if (!this.drag) return;
-this.drag = null; this.build(); this.draw();
-this.save();
-}
+up() { if (!this.drag) return; this.drag = null; this.build(); this.draw(); this.save(); }
 
 draw() {
-const { ctx: c, w, h, crono } = this, now = performance.now();
-if (!crono) return;
+if (!this.stop) return;
+const { ctx: c, w, h } = this, now = performance.now(), run = this.running;
 c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, w, h);
-const P = this.corners.map(([x, y]) => [x * w, y * h]), run = this.running;
-[[0, 1], [3, 2]].forEach((ids, i) => {
-const on = now - this.flash[i] < 350, col = on ? '#fff' : LINE_COLORS[i], q = this.shape(...ids), [A, B] = q, top = Math.min(q[2][1], q[3][1]);
-const held = this.drag && this.drag.ids.length === 2 && this.drag.ids[0] === ids[0];
-c.beginPath(); q.forEach((p, n) => n ? c.lineTo(...p) : c.moveTo(...p)); c.closePath();
-c.globalAlpha = on ? .5 : held ? .32 : .15; c.fillStyle = col; c.fill();
-c.globalAlpha = .7; c.lineWidth = 1.5; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
-c.lineCap = 'round';
-c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 8; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke();
-c.strokeStyle = col; c.lineWidth = 4; c.stroke();
-if (!run) for (const q of [A, B]) {
-c.beginPath(); c.arc(q[0], q[1], 12, 0, 7); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
-c.beginPath(); c.arc(q[0], q[1], 2.5, 0, 7); c.fillStyle = col; c.fill();
+const T = Linee.TOP * h, B = Linee.BOTTOM * h;
+this.all.forEach((v, i) => {
+const x = v * w, on = now - (this.flash[i] ?? -1e9) < 350, held = this.drag && this.drag.i === i, col = on ? '#fff' : LINE_COLORS[Math.min(i, 2)];
+if (i < 2) {                                    // pannello in prospettiva, solo come riferimento visivo
+const m = w * .04, s = v < (this.xs[0] + this.xs[1]) / 2 ? 1 : -1, p = h * .05;
+c.beginPath(); c.moveTo(x - s * m, T); c.lineTo(x + s * m, T + p); c.lineTo(x + s * m, B - p); c.lineTo(x - s * m, B); c.closePath();
+c.globalAlpha = on ? .6 : held ? .4 : .22; c.fillStyle = col; c.fill();
+c.globalAlpha = .8; c.lineWidth = 1.5; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
 }
+const t = T + (i < 2 ? h * .025 : 8), b = B - (i < 2 ? h * .025 : 0);
+c.beginPath(); c.moveTo(x, t); c.lineTo(x, b);
+c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = held || on ? 8 : 5; c.stroke();
+c.strokeStyle = col; c.lineWidth = held || on ? 4 : 2.5; c.stroke();
+if (!run) {                                     // maniglia
+const y = B - h * .14;
+c.beginPath(); c.arc(x, y, 15, 0, 7); c.fillStyle = 'rgba(8,14,28,.85)'; c.fill(); c.lineWidth = 2; c.strokeStyle = col; c.stroke();
+c.beginPath(); c.moveTo(x - 3.5, y - 4); c.lineTo(x - 8, y); c.lineTo(x - 3.5, y + 4); c.moveTo(x + 3.5, y - 4); c.lineTo(x + 8, y); c.lineTo(x + 3.5, y + 4); c.strokeStyle = '#fff'; c.stroke();
+}
+const s = this.label(i);
 c.font = "700 13px 'DM Sans',sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
-const tw = c.measureText(this.labels[i]).width + 16, lx = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, (A[0] + B[0]) / 2)), ly = Math.max(16, top - 16);
-c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(lx - tw / 2, ly - 12, tw, 24); c.fillStyle = col; c.fillText(this.labels[i], lx, ly + 1);
+const tw = c.measureText(s).width + 16, lx = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, x)), ly = Math.max(14, T - 14);
+c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(lx - tw / 2, ly - 12, tw, 24); c.fillStyle = col; c.fillText(s, lx, ly + 1);
 });
 this.tools.style.visibility = run ? 'hidden' : '';
-if (this.drag && this.drag.ids.length === 1) this.loupe(P[this.drag.ids[0]]);
-this.status();
-}
-
-// lente: il dito copre proprio il punto da allineare
-loupe([x, y]) {
-const c = this.ctx, v = this.video, R = Math.min(62, this.h * .2), Z = 3;
-const lx = x < this.w / 2 ? this.w - R - 10 : R + 10, ly = R + 10, s = v.videoWidth / this.w;
-c.save(); c.beginPath(); c.arc(lx, ly, R, 0, 7); c.fillStyle = '#000'; c.fill(); c.clip();
-this.paint(c, (x - R / Z) * s, (y - R / Z) * s, 2 * R / Z * s, 2 * R / Z * s, lx - R, ly - R, 2 * R, 2 * R);
-c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lx - R, ly); c.lineTo(lx + R, ly); c.moveTo(lx, ly - R); c.lineTo(lx, ly + R); c.stroke();
-c.restore(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(lx, ly, R, 0, 7); c.stroke();
-}
-
-status() {
-const k = this.crono; let t, q;
-if (this.note) { q = 'ok'; t = this.note; }
-else if (this.btn.disabled) { q = 'ok'; t = 'Leggo lo sfondo del video…'; }
-else if (!this.file && !this.drag && !k.ready) { q = 'ok'; t = 'Leggo lo sfondo: lascia libera la corsia'; }
-else if (!k.precise) { q = 'ok'; t = this.drag ? '' : k.cam.ok ? 'Pronto, precisione ridotta · lascia più spazio oltre le linee' : 'Pronto, precisione ridotta · per migliorarla appoggia i punti a terra ai lati della corsia'; }
-else {
-const ms = Math.round(k.error * 1000), edge = k.lines.some(l => l.margin < .8);
-q = ms <= 35 && !edge ? 'good' : 'ok';
-t = 'Precisione attesa ±' + ms + ' ms';
-if (ms > 35) t += ' · per migliorarla mettiti più di lato'; else if (edge) t += ' · lascia più spazio oltre le linee';
-}
-if (this.file && !this.note && !this.playing && k.ok && !this.btn.disabled) t += ' · poi premi Analizza';
-if (this.shown === t) return; this.shown = t;
-this.msg.style.display = t ? 'block' : 'none'; this.msg.className = 'lines-msg ' + q; this.msg.textContent = t;
+const t = this.note || (run || this.crono.state === 'done' || this.playing ? '' : this.file ? 'Sistema le linee e premi Analizza' : 'Pronto · trascina le linee dove ti servono');
+if (this.shown !== t) { this.shown = t; this.msg.style.display = t ? 'block' : 'none'; this.msg.className = 'lines-msg' + (this.note ? ' ok' : ''); this.msg.textContent = t; }
 }
 }
 
@@ -652,23 +645,34 @@ alert('Impossibile accedere alla camera: ' + e.message);
 }
 }
 
+let runSplits = [];
+
 const sprintLinee = new LineeVideo({
-mode: 'sprint', key: 'gt-linee-sprint', video, empty: document.getElementById('no-camera'),
+mode: 'sprint', key: 'gt-linee2-sprint', video, empty: document.getElementById('no-camera'),
 stopStream: () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; },
-onOpen: () => justReset(), fps: 'fps-badge', labels: ['START', 'STOP'], dist: 10,
+onOpen: () => justReset(), onCancel: () => stopSession(), onSplits: () => renderSplits(),
+fps: 'fps-badge', labels: ['START', 'STOP'], dist: 10,
 canvas: document.getElementById('canvas-overlay'), msg: document.getElementById('lines-msg'), sens: document.getElementById('sensitivity'),
-onReady: () => { if (state === 'ready') SOUNDS.armed(); },
 onEvent: e => {
-if (e.type === 'pass') {
-if (e.what === 'finish') { SOUNDS.finish(); return; }
-startTime = e.t * 1000; setState('running'); SOUNDS.start();
+if (e.type === 'start') {
+startTime = e.t; runSplits = []; document.getElementById('timer-splits').innerHTML = '';
+setState('running'); SOUNDS.start();
 document.getElementById('timer-display').classList.add('visible'); startTimerDisplay();
 }
-else if (e.type === 'start') startTime = e.t * 1000;
-else if (e.type === 'cancel' && e.what === 'start') stopSession();
-else if (e.type === 'finish') { stopTimerDisplay(); showResult(e.time, e.err); setState('done'); }
+else if (e.type === 'split') {
+runSplits.push({ d: e.d, time: e.time.toFixed(3) }); SOUNDS.split();
+document.getElementById('timer-splits').innerHTML = runSplits.map(q => `<div><span>${q.d} m</span>${q.time}</div>`).join('');
+}
+else if (e.type === 'finish') { SOUNDS.finish(); stopTimerDisplay(); showResult(e.time); setState('done'); }
 }
 });
+
+// elenco degli intertempi nel pannello: si cambia la distanza o si toglie la linea
+function renderSplits() {
+document.getElementById('splits').innerHTML = sprintLinee.splits.map((q, i) => `<div class="ctrl-row"><span class="ctrl-lbl split-lbl">Intertempo</span><input type="number" class="field" aria-label="Distanza intertempo" value="${q.d}" min="0.5" step="0.5" onchange="sprintLinee.setSplit(${i}, +this.value)"><span class="ctrl-lbl">m</span><button class="si-del" onclick="sprintLinee.delSplit(${i})" title="Togli intertempo" aria-label="Togli intertempo">✕</button></div>`).join('');
+}
+document.getElementById('distance-input').value = sprintLinee.dist;
+renderSplits();
 
 function startTimerDisplay() {
 const display = document.getElementById('timer-value');
@@ -684,9 +688,11 @@ clearInterval(timerInterval);
 timerInterval = null;
 }
 
-function showResult(elapsed, err) {
-document.getElementById('result-err').textContent = 'precisione stimata ±' + Math.round(err * 1000) + ' ms';
-const dist = parseFloat(document.getElementById('distance-input').value) || 10;
+function showResult(elapsed) {
+const dist = sprintLinee.dist;
+// tempo a ogni linea e, sotto, quanto è durato il tratto
+let p = 0;
+document.getElementById('result-splits').innerHTML = runSplits.length ? [...runSplits, { d: dist, time: elapsed.toFixed(3) }].map(q => { const k = q.time - p; p = +q.time; return `<div><span>${q.d} m</span><b>${q.time}</b><small>+${k.toFixed(3)}</small></div>`; }).join('') : '';
 const speed = dist / elapsed;
 document.getElementById('result-time-val').textContent = elapsed.toFixed(3);
 document.getElementById('result-speed-val').textContent = dist > 0 ? speed.toFixed(2) + ' m/s · ' + (speed * 3.6).toFixed(1) + ' km/h' : '';
@@ -736,7 +742,7 @@ function renderSessionList() {
 const list = document.getElementById('session-list');
 const empty = document.getElementById('slist-empty');
 empty.style.display = sessionItems.length ? 'none' : 'block';
-list.innerHTML = [...sessionItems].map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="openAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.speed}</span><span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();deleteItem(${t.id})">✕</button></div>`).join('');
+list.innerHTML = [...sessionItems].map(t => `<div class="sitem ${t.name ? 'named' : ''}" onclick="openAssign(${t.id})"><span class="si-n">#${t.n}</span><div class="si-body"><span class="si-t">${t.time}s</span><span class="si-s">${t.speed}</span>${t.splits && t.splits.length ? `<span class="si-s si-split">${t.splits.map(q => q.d + ' m ' + q.time).join(' · ')}</span>` : ''}<span class="si-name ${t.name ? 'ok' : ''}">${t.name || 'Tocca per il nome'}</span></div><button class="si-del" onclick="event.stopPropagation();deleteItem(${t.id})">✕</button></div>`).join('');
 }
 
 function deleteItem(id) {
@@ -846,7 +852,7 @@ const _origSaveAndReset = saveAndReset;
 window.saveAndReset = function() {
 const timeVal = document.getElementById('result-time-val').textContent;
 const speedVal = document.getElementById('result-speed-val').textContent;
-const entry = { id: Date.now(), n: sessionItems.length + 1, time: timeVal, speed: speedVal, name: '' };
+const entry = { id: Date.now(), n: sessionItems.length + 1, time: timeVal, speed: speedVal, splits: runSplits, name: '' };
 sessionItems.push(entry);
 renderSessionList();
 history.unshift({ time: timeVal, speed: speedVal, n: history.length + 1 });
@@ -948,6 +954,7 @@ const isNav = s.type === 'navetta';
 const totalDist = isNav ? s.dist * 2 : s.dist;
 const distLabel = isNav ? s.dist + ' + ' + s.dist + ' m' : s.dist + ' m';
 const rows = s.times.map(t => ({ ...t, v: parseFloat(t.time), sp: isNav ? splitOf(t) : null })).filter(t => !isNaN(t.v));
+const marks = isNav ? [] : [...new Set(rows.flatMap(t => (t.splits || []).map(q => q.d)))].sort((a, b) => a - b);
 const vals = rows.map(t => t.v);
 const best = Math.min(...vals), worst = Math.max(...vals);
 const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -972,7 +979,7 @@ const timeStr = d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}
 
 const trialRows = rows.map(t => {
 const speed = totalDist / t.v;
-return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><td>${esc(t.name) || '<span style="color:#888">—</span>'}</td><td class="time">${fmt(t.v)}</td>${isNav ? `<td class="num">${fmt(t.sp)}</td><td class="num">${t.sp != null ? fmt(t.v - t.sp) : '—'}</td>` : ''}<td class="num">${fmt(speed, 2)}</td><td class="num">${fmt(speed * 3.6, 1)}</td><td class="num">${t.v === best ? '—' : '+' + fmt(t.v - best)}</td><td class="num">${rankOf(t)}</td></tr>`;
+return `<tr class="${t === bestRow ? 'best' : ''}"><td class="num">${t.n}</td><td>${esc(t.name) || '<span style="color:#888">—</span>'}</td><td class="time">${fmt(t.v)}</td>${isNav ? `<td class="num">${fmt(t.sp)}</td><td class="num">${t.sp != null ? fmt(t.v - t.sp) : '—'}</td>` : marks.map(m => `<td class="num">${esc((t.splits || []).find(q => q.d === m)?.time || '—')}</td>`).join('')}<td class="num">${fmt(speed, 2)}</td><td class="num">${fmt(speed * 3.6, 1)}</td><td class="num">${t.v === best ? '—' : '+' + fmt(t.v - best)}</td><td class="num">${rankOf(t)}</td></tr>`;
 }).join('');
 
 const athRows = athList.map((a, i) => `<tr><td class="num">${i + 1}</td><td><b>${esc(a.name)}</b></td><td class="time">${fmt(a.best)}</td><td class="num">${fmt(a.sum / a.n)}</td><td class="num">${a.n}</td><td class="rp-bar-cell"><div class="rp-bar" style="width:${Math.max(4, a.best / athWorst * 100).toFixed(1)}%;background:${i === 0 ? '#0088cc' : '#1a2230'}"></div></td></tr>`).join('');
@@ -994,7 +1001,7 @@ return `
 ${athList.length ? `<div class="rp-h2">Classifica atleti</div>
 <div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>Pos</th><th>Atleta</th><th style="text-align:right">Migliore</th><th style="text-align:right">Media</th><th style="text-align:right">Prove</th><th></th></tr></thead><tbody>${athRows}</tbody></table></div>` : ''}
 <div class="rp-h2">Tutte le prove</div>
-<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : ''}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>
+<div class="rp-table-wrap"><table class="rp-table"><thead><tr><th>#</th><th>Atleta</th><th style="text-align:right">Tempo s</th>${isNav ? '<th style="text-align:right">Andata</th><th style="text-align:right">Ritorno</th>' : marks.map(m => `<th style="text-align:right">${esc(m)} m</th>`).join('')}<th style="text-align:right">m/s</th><th style="text-align:right">km/h</th><th style="text-align:right">Δ best</th><th style="text-align:right">Pos</th></tr></thead><tbody>${trialRows}</tbody></table></div>
 <div class="rp-foot"><span>GateTimer · cronometraggio con fotocellula virtuale</span><span>Generato il ${new Date().toLocaleString('it-IT', {dateStyle:'short', timeStyle:'short'})}</span></div>`;
 }
 
@@ -1464,7 +1471,6 @@ let navStartTime = null, navPartialTime = null, navTimerInterval = null;
 let navSessionItems = [];
 let navAssigningId = null;
 let navDist = 5;
-let navConeMissed = false;
 
 function setNavDist(d) {
 navDist = d;
@@ -1489,29 +1495,25 @@ vid.onloadedmetadata = () => { setNavState('ready'); navLinee.start(); };
 }
 
 const navLinee = new LineeVideo({
-mode: 'navetta', key: 'gt-linee-navetta', empty: document.getElementById('nav-no-camera'),
+mode: 'navetta', key: 'gt-linee2-navetta', empty: document.getElementById('nav-no-camera'),
 stopStream: () => { if (navStream) navStream.getTracks().forEach(t => t.stop()); navStream = null; },
 onOpen: () => navJustReset(), video: document.getElementById('nav-video'), fps: 'nav-fps-badge', labels: ['START/FINE', 'CONO'], dist: navDist,
 canvas: document.getElementById('nav-canvas-overlay'), msg: document.getElementById('nav-lines-msg'), sens: document.getElementById('nav-sensitivity'),
-onReady: () => { if (navState === 'ready') SOUNDS.armed(); },
+onCancel: () => navStopSession(),
 onEvent: e => {
 const phase = document.getElementById('nav-phase-indicator');
-if (e.type === 'pass') {
-if (e.what === 'finish') { SOUNDS.finish(); return; }
-navStartTime = e.t * 1000; navPartialTime = null; setNavState('running'); navConeMissed = false; SOUNDS.start();
+if (e.type === 'start') {
+navStartTime = e.t; navPartialTime = null; setNavState('running'); SOUNDS.start();
 document.getElementById('nav-timer-display').style.opacity = '1';
 phase.innerHTML = '<span class="nav-phase-go">▶ ANDATA</span>';
 navStartTimerDisplay();
 }
-else if (e.type === 'start') navStartTime = e.t * 1000;
-else if (e.type === 'cancel' && e.what === 'start') navStopSession();
 else if (e.type === 'turn') {
-navPartialTime = e.split; navConeMissed = !e.touched; SOUNDS.split();
+navPartialTime = e.time; SOUNDS.split();
 phase.innerHTML = '<span class="nav-phase-back">◀ RITORNO · ' + navPartialTime.toFixed(2) + 's</span>';
 }
 else if (e.type === 'finish') {
-if (navPartialTime == null) navConeMissed = true;
-navStopTimerDisplay(); setNavState('done'); navShowResult(e.time, e.err);
+SOUNDS.finish(); navStopTimerDisplay(); setNavState('done'); navShowResult(e.time);
 document.getElementById('nav-timer-display').style.opacity = '0'; phase.innerHTML = '';
 }
 }
@@ -1526,8 +1528,8 @@ if (navStartTime != null) el.textContent = (Math.max(0, navLinee.now() - navStar
 
 function navStopTimerDisplay() { clearInterval(navTimerInterval); navTimerInterval = null; }
 
-function navShowResult(elapsed, err) {
-document.getElementById('nav-result-err').textContent = 'precisione stimata ±' + Math.round(err * 1000) + ' ms' + (navConeMissed ? ' · ⚠ linea del cono non raggiunta' : '');
+function navShowResult(elapsed) {
+document.getElementById('nav-result-err').textContent = navPartialTime == null ? '⚠ linea del cono non raggiunta' : '';
 const totalDist = navDist * 2;
 const speed = (totalDist / elapsed).toFixed(2);
 const kmh = (totalDist / elapsed * 3.6).toFixed(1);
