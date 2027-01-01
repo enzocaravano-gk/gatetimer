@@ -8,7 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <meta name="theme-color" content="#07090f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%230066cc'/%3E%3Cstop offset='1' stop-color='%2300e5ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M10 24V9M22 24V9' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css?v=7">
+<link rel="stylesheet" href="stile.css?v=9">
 </head>
 <body>
 <svg style="display:none" aria-hidden="true">
@@ -22,6 +22,8 @@
 <symbol id="i-redo" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4.5H9"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2v6.500a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v10M8 10.500l4 4 4-4M5 19h14"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M12 4v16M9 7.500L3.500 16.500H9zM15 7.500l5.500 9H15z"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.500h15M15.500 5L19 8.500 15.500 12M20 15.500H5M8.500 12L5 15.500 8.500 19"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.500h8l4.500 4.500v12.500H6zM14 3.500V8h4.500M9 13h6M9 16.500h6"/></symbol>
 <symbol id="lane" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="currentColor" stroke-width="1.4"><path opacity=".35" d="M0 600H1400M0 652H1400M0 724H1400M0 822H1400"/><path opacity=".16" d="M590 600L556 822M700 600V822M810 600L844 822M260 600L120 822M1140 600L1280 822M370 600L264 822M1030 600L1136 822"/></g><g stroke-width="2"><path fill="#00e676" fill-opacity=".09" stroke="#00e676" stroke-opacity=".75" d="M264 822L370 600V210L264 130z"/><path fill="#ff1744" fill-opacity=".09" stroke="#ff5252" stroke-opacity=".75" d="M1136 822L1030 600V210L1136 130z"/></g></symbol>
@@ -244,7 +246,7 @@
 </div>
 </div>
 
-<script src="linee.js?v=2"></script>
+<script src="linee.js?v=7"></script>
 <script>
 const video = document.getElementById('video');
 let stream = null;
@@ -257,7 +259,7 @@ let history = [];
 // Ogni linea ha due estremi da appoggiare a terra, ai due lati della corsia.
 // Il calcolo della prospettiva e del passaggio sta in linee.js.
 const LINE_COLORS = ['#00e676', '#ff5252'];
-const DEFAULT_CORNERS = [[.2, .8], [.27, .68], [.73, .68], [.8, .8]];
+const DEFAULT_CORNERS = [[.13, .77], [.19, .69], [.81, .69], [.87, .77]];
 
 class LineeVideo {
 // o: { mode, key, video, canvas, msg, fps, sens, labels, dist, onEvent, onReady }
@@ -273,7 +275,7 @@ c.addEventListener('pointerdown', e => this.down(e));
 c.addEventListener('pointermove', e => this.move(e));
 ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => this.up()));
 new ResizeObserver(() => this.layout()).observe(c.parentElement);
-this.slow = 1; this.buildBar();
+this.slow = 1; this.flip = false; this.buildBar(); this.buildTools();
 }
 start() {
 if (this.stop) this.stop();
@@ -296,6 +298,25 @@ this.draw();
 }
 now() { return this.file ? this.ms : performance.now(); }
 
+// ── specchio, verso di corsa, linee da capo ──
+buildTools() {
+const t = document.createElement('div'); t.className = 'tools';
+t.innerHTML = [['flip', 'Specchia', 'Specchia l’immagine'], ['swap', 'Scambia linee', 'Scambia le due linee, se si corre nell’altro verso'], ['redo', 'Linee da capo', 'Rimetti le linee al posto iniziale']].map(([i, n, d]) => '<button title="' + d + '" aria-label="' + d + '"><svg class="i"><use href="#i-' + i + '"/></svg><span>' + n + '</span></button>').join('');
+this.canvas.parentElement.appendChild(t); this.tools = t;
+const act = f => () => { if (this.running || this.btn.disabled) return; this.pause(); f(); this.build(); this.draw(); this.save(); };
+t.children[0].onclick = act(() => { this.setFlip(!this.flip); if (!this.file) try { localStorage.setItem('gt-specchio', this.flip ? '1' : '0'); } catch(e) {} });
+t.children[1].onclick = act(() => this.corners.reverse());
+t.children[2].onclick = act(() => { this.corners = DEFAULT_CORNERS.map(p => [...p]); });
+}
+setFlip(on) { this.flip = on; this.video.style.transform = on ? 'scaleX(-1)' : 'none'; this.tools.children[0].classList.toggle('on', on); }
+// webcam e camera frontale si vedono come in uno specchio, quella posteriore no; la scelta dell'utente prevale
+autoFlip(stream) {
+let pref = null; try { pref = localStorage.getItem('gt-specchio'); } catch(e) {}
+const back = stream.getVideoTracks()[0]?.getSettings?.().facingMode === 'environment';
+this.setFlip(pref != null ? pref === '1' : !back);
+}
+save() { try { localStorage.setItem(this.key, JSON.stringify(this.corners)); } catch(e) {} }
+
 // ── video registrato ──
 buildBar() {
 const bar = document.createElement('div'); bar.className = 'file-bar';
@@ -316,8 +337,8 @@ this.pause(); this.abort(); this.stopStream();
 if (this.file) URL.revokeObjectURL(this.file);
 const v = this.video;
 v.srcObject = null; this.file = URL.createObjectURL(f); this.learned = false; this.ms = 0; this.from = 0;
-v.preload = 'auto'; v.style.display = 'block'; v.style.transform = 'none'; this.empty.style.display = 'none';
-this.canvas.parentElement.classList.add('file-on');
+v.preload = 'auto'; v.style.display = 'block'; this.setFlip(false); this.empty.style.display = 'none';
+this.canvas.parentElement.classList.add('file-on'); 
 v.onerror = () => { if (!this.file) return; this.closeFile(); alert('Questo video non si può aprire in questo browser. Prova con un file MP4 (H.264).'); };
 v.onloadedmetadata = () => {
 // alcuni browser non mostrano il primo fotogramma finché non ci si sposta
@@ -372,10 +393,15 @@ relearn() { if (!this.file && this.crono && this.crono.ok && this.crono.state !=
 reset() { this.flash = [0, 0]; if (this.crono && this.crono.ok) this.crono.reset(); }
 get running() { return !!(this.crono && this.crono.ok && (this.crono.state === 'run' || this.crono.pend)); }
 
+// disegna un ritaglio del video così come lo si vede, specchiato o no
+paint(x, sx, sy, sw, sh, dx, dy, dw, dh) {
+if (!this.flip) { x.drawImage(this.video, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+x.save(); x.translate(dx + dw, dy); x.scale(-1, 1); x.drawImage(this.video, this.video.videoWidth - sx - sw, sy, sw, sh, 0, 0, dw, dh); x.restore();
+}
 grab() {
 return this.crono.lines.map((l, i) => {
 const r = l.roi, x = this.rois[i].x;
-x.drawImage(this.video, r.x, r.y, r.w, r.h, 0, 0, r.rw, r.rh);
+this.paint(x, r.x, r.y, r.w, r.h, 0, 0, r.rw, r.rh);
 return x.getImageData(0, 0, r.rw, r.rh).data;
 });
 }
@@ -404,14 +430,21 @@ if (this.stop) this.draw();
 at(e) { const r = this.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
 hit([x, y]) {
 const d = (a, b) => Math.hypot((a[0] - b[0]) * this.w, (a[1] - b[1]) * this.h);
-let best = null, bd = 30;
+let best = null, bd = 26;
 this.corners.forEach((c, i) => { const q = d(c, [x, y]); if (q < bd) { bd = q; best = [i]; } });
 if (best) return best;
-for (const [a, b] of [[0, 1], [3, 2]]) {             // in mezzo: si sposta tutta la linea
-const m = [(this.corners[a][0] + this.corners[b][0]) / 2, (this.corners[a][1] + this.corners[b][1]) / 2];
-if (d(m, [x, y]) < 34) return [a, b];
+// dentro la figura, o vicino al segmento a terra: si sposta tutta la linea
+const px = x * this.w, py = y * this.h;
+for (const ids of [[0, 1], [3, 2]]) {
+const q = this.shape(...ids), xs = q.map(p => p[0]), m = Math.max(0, (48 - (Math.max(...xs) - Math.min(...xs))) / 2) + 6;
+if (px > Math.min(...xs) - m && px < Math.max(...xs) + m && py > Math.min(...q.map(p => p[1])) - 34 && py < Math.max(...q.map(p => p[1])) + 20) return ids;
 }
 return null;
+}
+// figura di una linea: dipende solo dai suoi due punti
+shape(a, b) {
+const g = i => { const [x, y] = this.corners[i]; return [x * this.w, y * this.h]; }, up = i => { const [x, y] = this.corners[i]; return [x * this.w, (y - Linee.postHeight(y)) * this.h]; };
+return [g(a), g(b), up(b), up(a)];
 }
 down(e) {
 if (!this.stop || this.running || this.btn.disabled) return;
@@ -425,43 +458,40 @@ move(e) {
 const p = this.at(e);
 if (!this.drag) { this.canvas.classList.toggle('grab', !this.running && !!this.hit(p)); return; }
 const d = this.drag;
-d.ids.forEach((i, n) => { this.corners[i] = [0, 1].map(a => Math.max(0, Math.min(1, d.from[n][a] + p[a] - d.p[a]))); });
+// lo spostamento si ferma al bordo senza deformare la linea
+const s = [0, 1].map(a => Math.max(-Math.min(...d.from.map(q => q[a])), Math.min(1 - Math.max(...d.from.map(q => q[a])), p[a] - d.p[a])));
+d.ids.forEach((i, n) => { this.corners[i] = [d.from[n][0] + s[0], d.from[n][1] + s[1]]; });
 this.build(); this.draw();
 }
 up() {
 if (!this.drag) return;
 this.drag = null; this.build(); this.draw();
-try { localStorage.setItem(this.key, JSON.stringify(this.corners)); } catch(e) {}
+this.save();
 }
 
 draw() {
 const { ctx: c, w, h, crono } = this, now = performance.now();
 if (!crono) return;
 c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, w, h);
-const P = this.corners.map(([x, y]) => [x * w, y * h]), cam = crono.cam;
-const run = this.running;
-[[0, 1, 0], [3, 2, crono.ok ? cam.D : 0]].forEach(([a, b, X], i) => {
-const A = P[a], B = P[b], on = now - this.flash[i] < 350, col = on ? '#fff' : LINE_COLORS[i];
-// piano verticale: è qui che viene letto il passaggio del busto
-let top = Math.min(A[1], B[1]);
-if (cam.ok) {
-const up = y => { const q = Linee.project(cam, i ? cam.D : 0, y, Linee.HEIGHT); return [q[0] / cam.w * w, q[1] / cam.h * h]; };
-const A2 = up(-cam.W / 2), B2 = up(cam.W / 2); top = Math.min(A2[1], B2[1]);
-c.beginPath(); [A, B, B2, A2].forEach((q, n) => n ? c.lineTo(...q) : c.moveTo(...q)); c.closePath();
-c.globalAlpha = on ? .5 : .13; c.fillStyle = col; c.fill();
+const P = this.corners.map(([x, y]) => [x * w, y * h]), run = this.running;
+[[0, 1], [3, 2]].forEach((ids, i) => {
+const on = now - this.flash[i] < 350, col = on ? '#fff' : LINE_COLORS[i], q = this.shape(...ids), [A, B] = q, top = Math.min(q[2][1], q[3][1]);
+const held = this.drag && this.drag.ids.length === 2 && this.drag.ids[0] === ids[0];
+c.beginPath(); q.forEach((p, n) => n ? c.lineTo(...p) : c.moveTo(...p)); c.closePath();
+c.globalAlpha = on ? .5 : held ? .32 : .15; c.fillStyle = col; c.fill();
 c.globalAlpha = .7; c.lineWidth = 1.5; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
-}
 c.lineCap = 'round';
 c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 8; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke();
 c.strokeStyle = col; c.lineWidth = 4; c.stroke();
 if (!run) for (const q of [A, B]) {
-c.beginPath(); c.arc(q[0], q[1], 11, 0, 7); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
+c.beginPath(); c.arc(q[0], q[1], 12, 0, 7); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
 c.beginPath(); c.arc(q[0], q[1], 2.5, 0, 7); c.fillStyle = col; c.fill();
 }
 c.font = "700 13px 'DM Sans',sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
 const tw = c.measureText(this.labels[i]).width + 16, lx = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, (A[0] + B[0]) / 2)), ly = Math.max(16, top - 16);
 c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(lx - tw / 2, ly - 12, tw, 24); c.fillStyle = col; c.fillText(this.labels[i], lx, ly + 1);
 });
+this.tools.style.visibility = run ? 'hidden' : '';
 if (this.drag && this.drag.ids.length === 1) this.loupe(P[this.drag.ids[0]]);
 this.status();
 }
@@ -471,18 +501,17 @@ loupe([x, y]) {
 const c = this.ctx, v = this.video, R = Math.min(62, this.h * .2), Z = 3;
 const lx = x < this.w / 2 ? this.w - R - 10 : R + 10, ly = R + 10, s = v.videoWidth / this.w;
 c.save(); c.beginPath(); c.arc(lx, ly, R, 0, 7); c.fillStyle = '#000'; c.fill(); c.clip();
-c.drawImage(v, (x - R / Z) * s, (y - R / Z) * s, 2 * R / Z * s, 2 * R / Z * s, lx - R, ly - R, 2 * R, 2 * R);
+this.paint(c, (x - R / Z) * s, (y - R / Z) * s, 2 * R / Z * s, 2 * R / Z * s, lx - R, ly - R, 2 * R, 2 * R);
 c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lx - R, ly); c.lineTo(lx + R, ly); c.moveTo(lx, ly - R); c.lineTo(lx, ly + R); c.stroke();
 c.restore(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(lx, ly, R, 0, 7); c.stroke();
 }
 
 status() {
 const k = this.crono; let t, q;
-if (!k.cam.ok) { q = 'bad'; t = 'Appoggia i 4 punti a terra, ai due lati della corsia'; }
-else if (!k.ok) { q = 'bad'; t = 'Una linea è troppo vicina al bordo: allarga l’inquadratura'; }
-else if (this.note) { q = 'ok'; t = this.note; }
+if (this.note) { q = 'ok'; t = this.note; }
 else if (this.btn.disabled) { q = 'ok'; t = 'Leggo lo sfondo del video…'; }
 else if (!this.file && !this.drag && !k.ready) { q = 'ok'; t = 'Leggo lo sfondo: lascia libera la corsia'; }
+else if (!k.precise) { q = 'ok'; t = this.drag ? '' : k.cam.ok ? 'Pronto, precisione ridotta · lascia più spazio oltre le linee' : 'Pronto, precisione ridotta · per migliorarla appoggia i punti a terra ai lati della corsia'; }
 else {
 const ms = Math.round(k.error * 1000), edge = k.lines.some(l => l.margin < .8);
 q = ms <= 35 && !edge ? 'good' : 'ok';
@@ -491,7 +520,7 @@ if (ms > 35) t += ' · per migliorarla mettiti più di lato'; else if (edge) t +
 }
 if (this.file && !this.note && !this.playing && k.ok && !this.btn.disabled) t += ' · poi premi Analizza';
 if (this.shown === t) return; this.shown = t;
-this.msg.style.display = 'block'; this.msg.className = 'lines-msg ' + q; this.msg.textContent = t;
+this.msg.style.display = t ? 'block' : 'none'; this.msg.className = 'lines-msg ' + q; this.msg.textContent = t;
 }
 }
 
@@ -610,7 +639,7 @@ video: { facingMode: 'environment', width: {ideal:1280}, height: {ideal:720}, fr
 audio: false
 });
 sprintLinee.leaveFile();
-video.srcObject = stream;
+video.srcObject = stream; sprintLinee.autoFlip(stream);
 video.style.display = 'block';
 document.getElementById('no-camera').style.display = 'none';
 document.getElementById('btn-cam').style.display = 'flex';
@@ -1452,7 +1481,7 @@ video: { facingMode: 'environment', width: {ideal:1280}, height: {ideal:720}, fr
 });
 const vid = document.getElementById('nav-video');
 navLinee.leaveFile();
-vid.srcObject = navStream;
+vid.srcObject = navStream; navLinee.autoFlip(navStream);
 vid.style.display = 'block';
 document.getElementById('nav-no-camera').style.display = 'none';
 vid.onloadedmetadata = () => { setNavState('ready'); navLinee.start(); };

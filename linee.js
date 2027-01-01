@@ -4,6 +4,9 @@
 // linea diventa un piano verticale sulla corsia, misurato in metri. Il tempo scatta
 // quando il BUSTO dell'atleta attraversa quel piano, non quando cambiano dei pixel.
 //
+// Se la scena non permette quel calcolo (punti non coerenti, piedi fuori campo, persona
+// vicina alla camera) ogni linea lavora da sola: il tempo scatta quando un corpo la copre.
+//
 // Assi: X lungo la corsa (0 = START, D = arrivo/cono), Y attraverso la corsia
 // (negativa = verso la camera), Z in altezza.
 (function (root) {
@@ -15,6 +18,10 @@ const Z0 = -0.35, Z1 = 2.05;     // altezza osservata
 const NX = 90, NZ = 60;
 const DX = 2 * HALF / NX, DZ = (Z1 - Z0) / NZ;
 const ROI_MAX = 320;             // lato massimo del ritaglio analizzato
+
+const HEIGHT = 2;
+// altezza indicativa di una persona (frazione del video) in base a dove poggia a terra
+const postHeight = y => Math.max(.1, .6 * y - .1);
 
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
@@ -101,10 +108,10 @@ return Math.hypot(4 / pxPerM, .12 * skew, .06) / 6;
 }
 
 // Rettangolo del video da analizzare per una linea
-function lineRoi(c, X) {
+function lineRoi(c, map) {
 let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
 for (const dx of [-HALF, HALF]) for (const z of [Z0, Z1]) {
-const p = project(c, X + dx, 0, z); if (p[2] < .2) continue;
+const p = map(dx, z); if (p[2] < .2) continue;
 x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
 }
 x0 = Math.floor(clamp(x0, 0, c.w - 2)); x1 = Math.ceil(clamp(x1, x0 + 2, c.w));
@@ -114,12 +121,14 @@ return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, rw: Math.max(2, Math.round((x1-x0
 }
 
 class Linea {
-constructor(cam, X) {
-this.cam = cam; this.X = X; this.roi = lineRoi(cam, X);
+// map: da (metri dalla linea, altezza) a pixel. Senza, si usa la prospettiva calcolata.
+constructor(cam, X, map) {
+this.simple = !!map; map = map || ((x, z) => project(cam, X + x, 0, z));
+this.cam = cam; this.X = X; this.roi = lineRoi(cam, map);
 const n = NX * NZ, r = this.roi;
 this.at = new Int32Array(n).fill(-1);          // pixel del ritaglio per ogni cella (colonna, altezza)
 for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-const p = project(cam, X - HALF + (i + .5) * DX, 0, Z0 + (j + .5) * DZ);
+const p = map(-HALF + (i + .5) * DX, Z0 + (j + .5) * DZ);
 const u = Math.floor((p[0] - r.x) / r.w * r.rw), v = Math.floor((p[1] - r.y) / r.h * r.rh);
 if (p[2] > .2 && u >= 0 && v >= 0 && u < r.rw && v < r.rh) this.at[j * NX + i] = (v * r.rw + u) * 4;
 }
@@ -132,9 +141,23 @@ this.visible = this.c0 * DX < HALF - .4 && this.c1 * DX > HALF + .4;
 this.bg = new Float32Array(n * 3); this.noise = new Float32Array(n).fill(4);
 this.last = new Float32Array(n * 3); this.still = new Float32Array(n);
 this.fg = new Uint8Array(n); this.mask = new Uint8Array(n);
+// celle sopra la linea, ad altezza del corpo
+this.gate = []; const ci = NX / 2;
+for (let j = Math.round((.6 - Z0) / DZ); j <= Math.round((1.3 - Z0) / DZ); j++) for (let i = ci - 1; i < ci + 1; i++) if (this.at[j * NX + i] >= 0) this.gate.push(j * NX + i);
 this.learn();
 }
-learn() { this.seen = 0; this.obs = []; this.bad = 0; }
+learn() { this.seen = 0; this.obs = []; this.bad = 0; this.occ = 0; this.occT = null; this.armed = true; this.cover = null; this.behind = -9; }
+// istante in cui un corpo copre la linea, quale che sia la sua distanza
+watch(t) {
+let n = 0; for (const k of this.gate) n += this.fg[k];
+const o = this.gate.length > 5 ? n / this.gate.length : 0;
+const when = v => this.occT == null || o === this.occ ? t : this.occT + clamp((v - this.occ) / (o - this.occ), 0, 1) * (t - this.occT);
+if (this.armed && o >= .5) { this.armed = false; this.cover = { a: when(.5), b: null }; }
+else if (!this.armed && o < .5 && this.occ >= .5) { if (this.cover) this.cover.b = when(.5); }
+if (o < .25) this.armed = true;
+else if (o >= .5 && this.cover) this.cover.b = null;       // gambe o braccia: il corpo non è ancora uscito
+this.occ = o; this.occT = t;
+}
 get ready() { return this.seen >= 12; }
 // sfondo da fotogrammi sparsi in un video registrato: la mediana cancella chi passa
 learnFrom(frames) {
@@ -155,7 +178,7 @@ return null;
 const ratio = [];
 for (let k = 0; k < n; k += 13) if (at[k] >= 0 && !fg[k]) { const b = bg[k*3] + bg[k*3+1] + bg[k*3+2]; if (b > 60) ratio.push((d[at[k]] + d[at[k]+1] + d[at[k]+2]) / b); }
 const gain = ratio.length > 20 ? clamp(median(ratio), .6, 1.6) : 1;
-let count = 0, tot = 0;
+let count = 0, tot = 0, stir = 0;
 const moving = new Float32Array(n);
 for (let k = 0; k < n; k++) {
 fg[k] = 0; if (at[k] < 0) continue; tot++;
@@ -163,7 +186,7 @@ const r = d[at[k]], g = d[at[k]+1], b = d[at[k]+2], R = bg[k*3]*gain, G = bg[k*3
 const diff = Math.max(Math.abs(r-R), Math.abs(g-G), Math.abs(b-B));
 const mv = Math.max(Math.abs(r-last[k*3]), Math.abs(g-last[k*3+1]), Math.abs(b-last[k*3+2]));
 last[k*3] = r; last[k*3+1] = g; last[k*3+2] = b;
-moving[k] = mv;
+moving[k] = mv; if (mv > base / 2) stir++;
 if (diff > Math.max(base, 4 * noise[k])) {
 // ombra a terra: stesso colore, solo più scuro
 const s = r+g+b+1, S = R+G+B+1, q = s / S;
@@ -177,8 +200,10 @@ bg[k*3] += (r/gain - bg[k*3]) * .03; bg[k*3+1] += (g/gain - bg[k*3+1]) * .03; bg
 }
 }
 // quasi tutto è cambiato: la camera si è mossa
-this.bad = count > tot * .6 ? this.bad + 1 : 0;
-if (this.bad > 20) { this.learn(); return { moved: true }; }
+// (e poi resta fermo: una persona vicina che passa invece continua a muoversi)
+this.bad = count > tot * .6 && stir < tot * .15 ? this.bad + 1 : 0;
+this.watch(t);
+if (this.simple) return null;
 
 // toglie i punti isolati
 const col = new Int16Array(NX), en = new Float32Array(NX);
@@ -204,6 +229,8 @@ const guess = o1 && t - o2.t < .2 ? o2.x + (o2.x - o1.x) / (o2.t - o1.t) * (t - 
 // piene per quasi tutta la fascia, così braccia e mani restano fuori.
 const C = this.cam.pos, lane = this.cam.W / 2 + .8, found = [];
 for (const g of groups) {
+// troppo larga: è una persona vicina alla camera, la decide il metodo di riserva
+if ((g.b - g.a) * DX > 2.4) { if (g.a < NX / 2 && g.b > NX / 2) this.wide = t; continue; }
 const H = clamp(g.top, 1, 1.95), j0 = Math.round((H * .5 - Z0) / DZ), j1 = Math.round((H * .82 - Z0) / DZ);
 const full = []; let peak = 0, q = null;
 for (let i = g.a; i <= g.b; i++) { let c = 0; for (let j = j0; j <= j1; j++) c += mask[j*NX+i]; full.push(c); peak = Math.max(peak, c); }
@@ -225,6 +252,7 @@ p.y = foot(k);
 // l'atleta già agganciato si segue anche in volo, quando i piedi sono staccati da terra
 const known = guess != null && Math.abs(pos(p.mid) - guess) < .4;
 if (k < 13 && Math.abs(p.y) >= lane && known) p.y = foot(13);
+if (p.y >= lane && g.a < NX / 2 + 4 && g.b > NX / 2 - 4) this.behind = t;
 if (Math.abs(p.y) < lane) found.push(p); else if (known && p.zf < .36) { p.y = null; found.push(p); }
 }
 }
@@ -266,14 +294,21 @@ return { f, t: tg + s, v: g(s), sd: sd / Math.sqrt(p.length) / Math.abs(g(s)) };
 // Cronometro: riceve i ritagli delle due linee e decide start, cono e stop.
 class Cronometro {
 constructor(corners, D, w, h, mode) {
-this.cam = solveCamera(corners, D, w, h); this.mode = mode; this.ok = this.cam.ok;
-if (!this.ok) return;
-this.lines = [new Linea(this.cam, 0), new Linea(this.cam, D)];
-this.ok = this.lines.every(l => l.visible);
-this.error = Math.hypot(lineError(this.cam, 0), lineError(this.cam, D));
+// in ogni linea il punto vicino alla camera è quello più in basso
+const [a, b, c, d] = corners; corners = [...(a[1] < b[1] ? [b, a] : [a, b]), ...(d[1] < c[1] ? [d, c] : [c, d])];
+this.cam = { w, h, D, ...solveCamera(corners, D, w, h) }; this.mode = mode; this.ok = true;
+if (this.cam.ok) { this.lines = [new Linea(this.cam, 0), new Linea(this.cam, D)]; this.precise = this.lines.every(l => l.visible); }
+if (!this.precise) {
+this.precise = false;
+this.lines = [[0, 1], [3, 2]].map(([i, j], n) => {
+const x = (corners[i][0] + corners[j][0]) / 2 * w, y = (corners[i][1] + corners[j][1]) / 2, k = postHeight(y) * h / HEIGHT;
+return new Linea(this.cam, n * D, (dx, z) => [x + dx * k, y * h - z * k, 1]);
+});
+}
+this.error = this.precise ? Math.hypot(lineError(this.cam, 0), lineError(this.cam, D)) : null;
 this.reset();
 }
-reset() { this.state = 'ready'; this.t0 = this.tc = this.split = null; this.pend = null; this.lines.forEach(l => l.obs = []); }
+reset() { this.state = 'ready'; this.t0 = this.tc = this.split = null; this.pend = this.near = null; this.rough = false; this.lines.forEach(l => { l.obs = []; l.cover = null; }); }
 get ready() { return this.lines.every(l => l.ready); }
 
 // frames: [RGBA linea START, RGBA linea ARRIVO]; t in secondi. Restituisce gli eventi.
@@ -281,16 +316,18 @@ update(frames, t, base) {
 const ev = [];
 this.lines.forEach((l, i) => {
 const o = l.update(frames[i], t, base);
-if (o && o.moved) { ev.push({ type: 'moved' }); return; }
 const last = l.obs[l.obs.length - 1];
 if (last && t - last.t > .35) l.obs = [];
 if (o) { if (last && Math.abs(o.x - last.x) > .6 + 12 * (t - last.t)) l.obs = []; l.obs.push(o); if (l.obs.length > 90) l.obs.shift(); }
 });
+// camera spostata: cambiano entrambe le linee. Una sola coperta a lungo è una persona ferma lì.
+if (this.lines.every(l => l.bad > 20) || this.lines.some(l => l.bad > 150)) { this.lines.forEach(l => l.learn()); this.near = null; ev.push({ type: 'moved' }); return ev; }
 if (this.pend) {
 const l = this.lines[this.pend.i], after = l.obs.filter(o => o.t > this.pend.t && o.whole).length;
 if (after >= 5 || t - this.pend.t > .2) this.settle(ev);
 }
 if (this.pend) return ev;
+if (this.precise && !this.near && !this.rough) {   // partenza e arrivo si misurano con lo stesso criterio
 const nav = this.mode === 'navetta';
 if (this.state === 'ready') this.look(0, 1, t, 'start');
 else if (this.state === 'run') {
@@ -300,8 +337,44 @@ if (this.split == null && t - this.t0 > .4) this.turn(ev, t);
 if (t - this.t0 > 1) this.look(0, -1, t, 'finish');
 }
 }
+}
+if (!this.pend) this.fallback(ev, t);
 if (this.pend && !this.pend.told) { this.pend.told = true; ev.push({ type: 'pass', what: this.pend.what, t: this.pend.t }); }
 return ev;
+}
+
+// Nessun atleta riconosciuto in corsia ma un corpo ha coperto la linea: vale come passaggio,
+// a meno che si veda che la persona sta passando dietro alla corsia.
+// L'istante buono è a metà fra quando il corpo entra sulla linea e quando ne esce.
+fallback(ev, t) {
+const nav = this.mode === 'navetta', run = this.state === 'run';
+if (this.state === 'done') return;
+const n = this.near;
+if (n) {                                        // passaggio già segnalato: si aspetta l'uscita
+const c = n.c, max = 1.6;
+if (c.b == null ? t - c.a < max : t - c.b < .06) return;
+this.near = null; const at = c.b != null ? (c.a + c.b) / 2 : c.a, err = this.precise ? Math.hypot(lineError(this.cam, this.lines[n.i].X), .05) : .05;
+this.lines[n.i].cover = null;
+if (n.what === 'start') { this.t0 = at; this.e0 = err; ev.push({ type: 'start', t: at, v: null }); }
+else if (n.what === 'turn') { this.tc = at; this.split = at - this.t0; ev.push({ type: 'turn', t: at, split: this.split, touched: true }); }
+else { this.state = 'done'; ev.push({ type: 'finish', t: at, time: at - this.t0, split: this.split, v: null, err: Math.hypot(err, this.e0), rough: true }); }
+return;
+}
+const i = !run ? 0 : nav && this.split != null ? 0 : 1;
+this.lines.forEach((l, k) => { if (k !== i) l.cover = null; });
+const l = this.lines[i], c = l.cover; if (!c) return;
+if (run && c.a - (this.tc ?? this.t0) < .3) { l.cover = null; return; }
+if (this.precise) {
+if (t - c.a < .25) return;
+// un atleta seguito in corsia lo giudica il motore preciso; se va nell'altro verso non conta
+const o = l.obs.filter(o => o.t > c.a - .3), e = o[o.length - 1], dir = nav && i === 0 && run ? -1 : 1;
+if (l.behind > c.a - .3 || (o.length > 2 && (e.x - o[0].x) * dir < -.2) || t - c.a > 1.2) { l.cover = null; return; }
+if (!this.rough && o.length > 2 && e.t > t - .1) return;
+}
+const what = !run ? 'start' : i === 1 && nav ? 'turn' : 'finish';
+this.near = { i, c, what };
+if (what === 'start') { this.state = 'run'; this.rough = true; this.t0 = c.a; this.e0 = .05; this.lines[1].obs = []; }
+if (what !== 'turn') ev.push({ type: 'pass', what, t: c.a });
 }
 
 track(i) {
@@ -326,6 +399,12 @@ this.pend = { i, dir, what, t: a.t + s * (b.t - a.t) };
 
 settle(ev) {
 const { i, dir, what, t } = this.pend; this.pend = null;
+const l = this.lines[i];
+if (l.wide > t - .35 && l.cover) {               // figura vicina: l'istante lo dà la copertura della linea
+this.near = { i, c: l.cover, what };
+if (what === 'start') { this.state = 'run'; this.rough = true; this.t0 = l.cover.a; this.e0 = .05; this.lines[1].obs = []; }
+return;
+}
 const p = this.track(i) || []; let r = fitCross(p, this.lines[i].X, t);
 // la traiettoria completa smentisce il passaggio: non era l'atleta
 if (r ? r.v * dir < .5 : p.length >= 4) { this.lines[i].obs = this.lines[i].obs.slice(-2); ev.push({ type: 'cancel', what }); return; }
@@ -353,6 +432,6 @@ ev.push({ type: 'turn', t: tt, split: this.split, touched: reach > D - .15 });
 }
 }
 
-const api = { solveCamera, project, lineError, Cronometro, HEIGHT: 2 };
+const api = { solveCamera, project, lineError, Cronometro, postHeight };
 if (typeof module !== 'undefined') module.exports = api; else root.Linee = api;
 })(typeof window !== 'undefined' ? window : globalThis);

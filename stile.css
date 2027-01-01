@@ -154,6 +154,11 @@ nav{display:flex;align-self:stretch}
 .lines-msg{right:12px;max-width:70%;font-size:13.5px;font-weight:600;line-height:1.35}
 .fps-badge{left:12px;font-family:var(--font-m);font-size:11px;font-weight:700}
 .lines-msg.good,.fps-badge.good{color:#00e676}.lines-msg.ok,.fps-badge.ok{color:#ffd600}.lines-msg.bad,.fps-badge.bad{color:#ff8a8a}
+.tools{position:absolute;top:12px;right:12px;z-index:26;display:flex;flex-direction:column;gap:8px}
+.hero:not([style*="none"])~.tools{display:none}
+.tools button{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(8,14,28,.82);color:#dbe4ee;font-size:12.5px;font-weight:600}
+.tools button:hover{color:#fff;border-color:rgba(255,255,255,.35)}
+.tools button.on{color:#00e5ff;border-color:rgba(0,229,255,.5)}
 .file-bar{position:absolute;left:0;right:0;bottom:0;height:56px;z-index:30;display:none;align-items:center;gap:12px;padding:0 12px;background:var(--bg2);border-top:1px solid var(--border)}
 .file-on .file-bar{display:flex}
 .file-on .fps-badge,.file-on .lines-msg{bottom:68px}
@@ -318,7 +323,7 @@ body>*:not(#report-modal){display:none!important}
 }
 
 /* ══ SCHERMI PICCOLI ══ */
-@media(max-width:900px){.side{width:236px}.logo-text{display:none}}
+@media(max-width:900px){.tools span{display:none}.tools button{width:40px;padding:0;justify-content:center}.side{width:236px}.logo-text{display:none}}
 @media(max-width:600px){.report-page{padding:20px 16px}.report-scroll{padding:8px}.rp-kpis{grid-template-columns:repeat(2,1fr)}}
 /* telefono in orizzontale */
 @media(max-height:480px){
@@ -336,6 +341,7 @@ body>*:not(#report-modal){display:none!important}
 .hero-btns{flex-direction:row;gap:12px}.hero-btns .b{flex:1;padding:0 8px;font-size:14px}
 .fps-badge,.file-on .fps-badge{bottom:auto;top:8px}
 .lines-msg{left:12px;max-width:none;text-align:center;padding:6px 10px;font-size:13px}
+.tools{top:5px;right:8px;gap:6px;flex-direction:row}
 .timer{top:8px;padding:7px 14px 6px;border-radius:16px}.timer-v{font-size:54px}.timer .kick{display:none}.nav-phase-go,.nav-phase-back{margin-bottom:4px;font-size:11px;padding:3px 10px}
 .file-bar{gap:8px;padding:0 8px}.file-bar button{padding:0 11px}.file-bar .play{min-width:0}.file-bar span{display:none}.file-bar select{max-width:124px;font-size:12.5px;padding:0 4px}
 header{grid-template-columns:1fr auto;padding:0 10px}
