@@ -6,14 +6,16 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 
 ## Come si usa
 1. Apri il link da tablet, telefono o computer e consenti l'accesso alla camera.
-2. Metti il dispositivo su un cavalletto, di lato rispetto alla corsia.
-3. Trascina le linee sui punti di partenza e arrivo (in navetta: START/FINE e CONO).
-4. Regola la sensibilità se il timer scatta da solo o non scatta.
+2. Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Lascia almeno un metro visibile prima e dopo le linee.
+3. Imposta la distanza reale e appoggia ogni linea **a terra**: un estremo sul bordo vicino della corsia, uno su quello lontano. Due cinesini per linea aiutano; mentre trascini, una lente ingrandisce il punto.
+4. Lascia libera la corsia un istante (l'app legge lo sfondo), poi si parte. In basso a destra vedi la precisione attesa da quella posizione.
 
 ## Funzioni
 - **Sprint:** START → END.
 - **Navetta:** START → CONO (tempo di andata) → ritorno su START.
-- Tempo interpolato tra i fotogrammi, con contatore fps visibile.
+- **Dal vivo o da un video:** apri una ripresa già fatta (camera ferma, anche al rallentatore), sistema le linee e premi Analizza.
+- Linee con prospettiva: dai 4 punti a terra si ricava la posizione della camera e il tempo scatta quando il busto attraversa la linea. Chi passa fuori corsia viene ignorato.
+- Tempo interpolato tra i fotogrammi, con contatore fps e precisione stimata.
 - Bip sonori e vibrazione a ogni passaggio (🔊 nell'intestazione).
 - Tema chiaro ad alto contrasto per l'uso all'aperto (☀️ nell'intestazione).
 - Sessioni con nome, report PDF con anteprima e storico delle sessioni.
@@ -22,7 +24,7 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 I dati restano solo sul dispositivo su cui vengono registrati (memoria del browser).
 
 ## Sviluppo
-È un unico file, `index.html`, senza passaggi di build. Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
+Due file senza passaggi di build: `index.html` (app) e `linee.js` (prospettiva e rilevamento). Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
 
 ```bash
 python3 -m http.server 8765

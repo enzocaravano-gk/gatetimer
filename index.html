@@ -26,8 +26,8 @@
 --blue:#00b4ff;
 --orange:#ff9f43;
 --text:#eef2f8;
---text2:#8899b0;
---muted:#3a4f68;
+--text2:#a9b8cc;
+--muted:#8498b2;
 --on-accent:#060810;
 --font-d:'Barlow Condensed',sans-serif;
 --font-display:'Oswald',sans-serif;
@@ -161,22 +161,23 @@ header{position:fixed;top:0;left:0;right:0;z-index:100;height:52px;display:flex;
 .status-pill.done{border-color:var(--blue);color:var(--blue);background:rgba(0,180,255,.08)}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
 #camera-wrap{position:fixed;inset:52px 0 0 0;display:flex;align-items:center;justify-content:center;background:#000;}
-#video{width:100%;height:100%;object-fit:cover;display:block;}
-#canvas-overlay{position:absolute;inset:0;pointer-events:none;}
-.marker{position:absolute;top:0;bottom:0;width:4px;cursor:ew-resize;touch-action:none;display:flex;flex-direction:column;align-items:center;transition:all .2s;z-index:20;}
-.marker::before{content:'';position:absolute;top:0;bottom:0;left:-16px;right:-16px;}
-#marker-start{background:linear-gradient(180deg,var(--green),rgba(0,230,118,.4));box-shadow:0 0 16px rgba(0,230,118,.7),0 0 40px rgba(0,230,118,.2);left:25%}
-#marker-end{background:linear-gradient(180deg,var(--red),rgba(255,61,87,.4));box-shadow:0 0 16px rgba(255,61,87,.7),0 0 40px rgba(255,61,87,.2);left:75%}
-#nav-marker-start{background:linear-gradient(180deg,var(--green),rgba(0,230,118,.4));box-shadow:0 0 16px rgba(0,230,118,.7)}
-#nav-marker-end{background:linear-gradient(180deg,var(--red),rgba(255,61,87,.4));box-shadow:0 0 16px rgba(255,61,87,.7)}
-#nav-marker-start.triggered,#nav-marker-end.triggered{background:#fff;box-shadow:0 0 50px #fff;animation:flash .3s ease}
-#marker-start.triggered{background:#fff;box-shadow:0 0 50px #fff,0 0 100px rgba(0,230,118,.5);animation:flash .3s ease}
-#marker-end.triggered{background:#fff;box-shadow:0 0 50px #fff,0 0 100px rgba(255,61,87,.5);animation:flash .3s ease}
-@keyframes flash{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
-.marker-label{position:absolute;top:10px;background:rgba(6,8,16,.9);border:1px solid rgba(255,255,255,.1);padding:4px 10px;border-radius:4px;font-family:var(--font-m);font-size:10px;font-weight:700;letter-spacing:.12em;white-space:nowrap;pointer-events:none;}
-#marker-start .marker-label{color:var(--green);border-color:rgba(0,230,118,.3)}
-#marker-end .marker-label{color:var(--red);border-color:rgba(255,61,87,.3)}
-.marker-arrow{position:absolute;bottom:10px;font-size:18px;opacity:.5;pointer-events:none;}
+#video{width:100%;height:100%;object-fit:contain;display:block;}
+.lines-canvas{position:absolute;touch-action:none;z-index:20}
+.lines-canvas.grab{cursor:grab}
+.lines-msg{position:absolute;right:10px;bottom:10px;z-index:25;max-width:70%;padding:5px 10px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font-size:14px;font-weight:600;line-height:1.3;pointer-events:none;display:none}
+.lines-msg.good{color:#4dff9a}.lines-msg.ok{color:#ffd84d}.lines-msg.bad{color:#ff8a99}
+.file-bar{position:absolute;left:0;right:0;bottom:0;height:56px;z-index:30;display:none;align-items:center;gap:10px;padding:0 10px;background:var(--bg2);border-top:1px solid var(--border2)}
+.file-on .file-bar{display:flex}
+.file-on .fps-badge,.file-on .lines-msg{bottom:66px}
+.file-bar button{height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:var(--font-d);font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap}
+.file-bar button.play{background:var(--accent);border-color:var(--accent);color:var(--on-accent);min-width:104px}
+.file-bar button:disabled{opacity:.5}
+.file-bar input{flex:1;min-width:40px;accent-color:var(--accent)}
+.file-bar span{font-family:var(--font-m);font-size:12px;color:var(--text2)}
+.file-bar select{height:40px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-family:var(--font-d);font-size:14px;font-weight:600;max-width:124px}
+.open-video{padding:11px 26px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:var(--font-d);font-size:16px;font-weight:700;letter-spacing:.06em;cursor:pointer}
+.open-video:hover{border-color:var(--accent);color:var(--accent)}
+.result-err{font-size:15px;color:var(--text2)}
 #timer-display{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:30;opacity:0;transition:opacity .25s;}
 #timer-display.visible{opacity:1}
 #timer-value{font-family:var(--font-display);font-size:clamp(64px,13vw,120px);font-weight:700;color:#fff;letter-spacing:.04em;line-height:1;text-shadow:0 2px 40px rgba(0,0,0,.8),0 0 60px rgba(245,197,24,.25);-webkit-font-smoothing:antialiased;}
@@ -289,6 +290,27 @@ body>*:not(#report-modal){display:none!important}
 *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
 
+/* ══ TELEFONO IN VERTICALE: video sopra a tutta larghezza, pannello sotto ══ */
+@media(max-width:700px) and (orientation:portrait){
+#app-layout,#page-navetta{flex-direction:column!important}
+#camera-col,#nav-camera-col{flex:none!important;width:100%;height:calc(56.25vw + 84px);min-height:300px}
+#side-col,#page-navetta>div:last-child{width:100%!important;flex:1!important;min-height:0;border-left:none!important}
+#camera-col:has(.file-on),#nav-camera-col.file-on{height:calc(56.25vw + 140px);min-height:356px}
+.fps-badge,.file-on .fps-badge{bottom:auto;top:8px}
+.file-bar{gap:6px;padding:0 6px}
+.file-bar button{padding:0 10px}
+.file-bar button.play{min-width:0}
+.file-bar span{display:none}
+.file-bar select{max-width:92px}
+.lines-msg{left:10px;max-width:none;text-align:center}
+header{padding:0 8px}
+.logo{display:none}
+header>div:last-child{width:100%;gap:5px!important}
+.hdr-btn{width:32px}
+.tab-btn{flex:1;padding:5px 2px;font-size:12px;letter-spacing:.02em;white-space:nowrap}
+.status-pill{padding:4px 6px;font-size:9px;letter-spacing:.04em}
+}
+
 /* ══ TEMA CHIARO AD ALTO CONTRASTO (uso all'aperto, sotto il sole) ══ */
 :root[data-theme="light"]{
 --bg:#ffffff;--bg2:#f1f3f6;--surface:#ffffff;--surface2:#e8ecf1;
@@ -317,7 +339,6 @@ body>*:not(#report-modal){display:none!important}
 [data-theme="light"] .result-label,[data-theme="light"] .result-speed{color:#000}
 [data-theme="light"] #timer-display,[data-theme="light"] #nav-timer-display{background:#fff;border:3px solid #000;border-radius:14px;padding:10px 26px 12px}
 [data-theme="light"] #timer-value,[data-theme="light"] #nav-timer-value{color:#000!important;text-shadow:none!important}
-[data-theme="light"] .marker-label{background:#fff;border:2px solid #000!important;font-size:12px}
 [data-theme="light"] .btn-primary,[data-theme="light"] #btn-start-cam{box-shadow:none}
 [data-theme="light"] .btn-ghost{color:#000;border:2px solid #000}
 [data-theme="light"] .nav-phase-go{background:var(--green);color:#fff;border-color:var(--green);font-size:13px}
@@ -398,21 +419,14 @@ oninput="handleAthleteSearch(this.value)">
 <div id="camera-wrap" style="position:absolute;inset:0">
 <div id="no-camera">
 <h2>📷 Attiva la Camera</h2>
-<p>Posiziona l'iPad su un cavalletto con la camera rivolta verso la corsia</p>
+<p>Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Poi appoggia le due linee a terra.</p>
 <button id="btn-start-cam" onclick="startCamera()">ATTIVA CAMERA</button>
+<button class="open-video" onclick="sprintLinee.pick()">🎬 APRI UN VIDEO</button>
 </div>
 <video id="video" autoplay playsinline muted style="display:none"></video>
-<canvas id="canvas-overlay"></canvas>
-<canvas id="detect-canvas" style="display:none"></canvas>
+<canvas id="canvas-overlay" class="lines-canvas"></canvas>
+<div class="lines-msg" id="lines-msg"></div>
 <div class="fps-badge" id="fps-badge"></div>
-<div class="marker" id="marker-start">
-<div class="marker-label">START</div>
-<div class="marker-arrow">⬍</div>
-</div>
-<div class="marker" id="marker-end">
-<div class="marker-label">END</div>
-<div class="marker-arrow">⬍</div>
-</div>
 <div id="timer-display">
 <div id="timer-value">0.000</div>
 <div id="timer-unit">secondi</div>
@@ -421,9 +435,10 @@ oninput="handleAthleteSearch(this.value)">
 <div class="result-label">TEMPO FINALE</div>
 <div class="result-time" id="result-time-val">0.000</div>
 <div id="result-speed-val" class="result-speed"></div>
+<div id="result-err" class="result-err"></div>
 <div class="result-actions">
 <button class="btn btn-primary" onclick="saveAndReset()">✓ SALVA</button>
-<button class="btn btn-ghost" onclick="justReset()">↺ RIPETI</button>
+<button class="btn btn-ghost" onclick="justReset();sprintLinee.rewind()">↺ RIPETI</button>
 </div>
 </div>
 </div>
@@ -444,7 +459,7 @@ oninput="handleAthleteSearch(this.value)">
 <div id="side-controls">
 <div class="ctrl-row">
 <span class="ctrl-lbl">DIST</span>
-<input type="number" id="distance-input" value="10" min="1" max="200" step="0.5" style="width:52px;padding:5px 6px;border-radius:5px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);font-family:var(--font-m);font-size:12px;font-weight:700;text-align:center">
+<input type="number" id="distance-input" oninput="sprintLinee.setDistance(+this.value)" value="10" min="1" max="200" step="0.5" style="width:52px;padding:5px 6px;border-radius:5px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:var(--text);font-family:var(--font-m);font-size:12px;font-weight:700;text-align:center">
 <span class="ctrl-lbl">m</span>
 </div>
 <div class="ctrl-row">
@@ -453,8 +468,9 @@ oninput="handleAthleteSearch(this.value)">
 </div>
 <div class="ctrl-row" style="gap:4px">
 <button onclick="startCamera()" id="btn-cam" style="display:none;flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">📷</button>
+<button onclick="sprintLinee.pick()" title="Apri un video" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">🎬</button>
 <button onclick="stopSession()" id="btn-stop-sess" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--orange);background:transparent;color:var(--orange);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">⏹ STOP</button>
-<button onclick="justReset()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">↺</button>
+<button onclick="justReset();sprintLinee.rewind()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">↺</button>
 </div>
 <div class="sess-btn-row">
 <button class="sess-btn" onclick="saveSprintSession()">💾 SALVA + PDF</button>
@@ -468,21 +484,14 @@ oninput="handleAthleteSearch(this.value)">
 <div id="nav-camera-col" style="flex:1;position:relative;overflow:hidden;background:#000;min-width:0">
 <div id="nav-no-camera" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--surface);z-index:10">
 <h2 style="font-size:22px;font-weight:700">📷 Attiva la Camera</h2>
-<p style="font-size:13px;color:var(--muted);text-align:center;max-width:260px;line-height:1.7">Posiziona il dispositivo lateralmente rispetto alla corsia</p>
+<p style="font-size:13px;color:var(--muted);text-align:center;max-width:260px;line-height:1.7">Metti il dispositivo su un cavalletto, di lato alla corsia e più in alto che puoi. Poi appoggia le due linee a terra.</p>
 <button onclick="startNavCamera()" style="padding:13px 32px;border-radius:6px;background:var(--accent);color:var(--on-accent);font-family:var(--font-display);font-size:17px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border:none;cursor:pointer;box-shadow:0 0 24px rgba(245,197,24,.3)">ATTIVA CAMERA</button>
+<button class="open-video" onclick="navLinee.pick()">🎬 APRI UN VIDEO</button>
 </div>
-<video id="nav-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:none"></video>
-<canvas id="nav-canvas-overlay" style="position:absolute;inset:0;pointer-events:none;width:100%;height:100%"></canvas>
-<canvas id="nav-detect-canvas" style="display:none"></canvas>
+<video id="nav-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;display:none"></video>
+<canvas id="nav-canvas-overlay" class="lines-canvas"></canvas>
+<div class="lines-msg" id="nav-lines-msg"></div>
 <div class="fps-badge" id="nav-fps-badge"></div>
-<div class="marker" id="nav-marker-start" style="left:15%">
-<div class="marker-label" style="color:var(--green)">START/FINE</div>
-<div class="marker-arrow">⬍</div>
-</div>
-<div class="marker" id="nav-marker-end" style="left:75%">
-<div class="marker-label" style="color:var(--red)">CONO</div>
-<div class="marker-arrow">⬍</div>
-</div>
 <div id="nav-timer-display" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:30;opacity:0;transition:opacity .2s">
 <div id="nav-phase-indicator" style="margin-bottom:6px"></div>
 <div id="nav-timer-value" style="font-family:var(--font-display);font-size:clamp(60px,12vw,110px);font-weight:700;color:#fff;letter-spacing:.04em;line-height:1;text-shadow:0 2px 40px rgba(0,0,0,.8),0 0 60px rgba(245,197,24,.25)">0.000</div>
@@ -493,10 +502,11 @@ oninput="handleAthleteSearch(this.value)">
 <div id="nav-result-time" style="font-family:var(--font-display);font-size:clamp(64px,14vw,120px);font-weight:700;color:var(--accent);letter-spacing:.04em;line-height:1;text-shadow:0 0 80px rgba(245,197,24,.4)">0.000</div>
 <div id="nav-result-partial" style="font-family:var(--font-m);font-size:14px;color:var(--muted)"></div>
 <div id="nav-result-speed" style="font-size:20px;font-weight:700;color:var(--green)"></div>
+<div id="nav-result-err" class="result-err"></div>
 <div id="nav-result-dist" style="font-size:13px;color:var(--muted)"></div>
 <div style="display:flex;gap:10px;margin-top:14px">
 <button onclick="navSaveAndReset()" style="padding:11px 24px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-family:var(--font-d);font-size:16px;font-weight:700;border:none;cursor:pointer">✓ SALVA</button>
-<button onclick="navJustReset()" style="padding:11px 24px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--text);font-family:var(--font-d);font-size:16px;font-weight:700;cursor:pointer">↺ RIPETI</button>
+<button onclick="navJustReset();navLinee.rewind()" style="padding:11px 24px;border-radius:8px;background:transparent;border:1px solid var(--border);color:var(--text);font-family:var(--font-d);font-size:16px;font-weight:700;cursor:pointer">↺ RIPETI</button>
 </div>
 </div>
 </div>
@@ -522,8 +532,9 @@ oninput="handleAthleteSearch(this.value)">
 <input type="range" id="nav-sensitivity" min="10" max="60" value="30" style="flex:1;accent-color:var(--accent)">
 </div>
 <div class="ctrl-row" style="gap:4px">
+<button onclick="navLinee.pick()" title="Apri un video" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">🎬</button>
 <button onclick="navStopSession()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--orange);background:transparent;color:var(--orange);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">⏹ STOP</button>
-<button onclick="navJustReset()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">↺</button>
+<button onclick="navJustReset();navLinee.rewind()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">↺</button>
 <button onclick="navClearSession()" style="flex:1;padding:7px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font-d);font-size:13px;font-weight:700;cursor:pointer">✕</button>
 </div>
 <div class="sess-btn-row">
@@ -603,76 +614,266 @@ oninput="handleAthleteSearch(this.value)">
 </div>
 </div>
 
+<script src="linee.js?v=2"></script>
 <script>
 const video = document.getElementById('video');
-const overlay = document.getElementById('canvas-overlay');
-const detect = document.getElementById('detect-canvas');
-const ctxO = overlay.getContext('2d');
-const ctxD = detect.getContext('2d', {willReadFrequently: true});
 let stream = null;
-let stopFrameLoop = null;
 let state = 'idle';
 let startTime = null;
 let timerInterval = null;
 let history = [];
-const probeStart = createProbe(), probeEnd = createProbe();
-const markerStart = document.getElementById('marker-start');
-const markerEnd = document.getElementById('marker-end');
 
-// ══ MOTORE DI RILEVAMENTO (condiviso da sprint e navetta) ══
-// Il frame viene ridotto a DETECT_W px di larghezza e si leggono solo le due
-// strisce sotto le linee: molto più leggero che leggere il frame intero in 1080p,
-// quindi il browser riesce a stare dietro a tutti i fotogrammi della camera.
-const DETECT_W = 480;
+// ══ LINEE SUL VIDEO (condivise da sprint e navetta) ══
+// Ogni linea ha due estremi da appoggiare a terra, ai due lati della corsia.
+// Il calcolo della prospettiva e del passaggio sta in linee.js.
+const LINE_COLORS = ['#00e676', '#ff3d57'];
+const DEFAULT_CORNERS = [[.2, .8], [.27, .68], [.73, .68], [.8, .8]];
 
-function sizeDetectCanvas(canvas, vid) {
-const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480;
-canvas.width = Math.min(DETECT_W, vw);
-canvas.height = Math.round(canvas.width * vh / vw);
+class LineeVideo {
+// o: { mode, key, video, canvas, msg, fps, sens, labels, dist, onEvent, onReady }
+constructor(o) {
+Object.assign(this, o);
+this.ctx = this.canvas.getContext('2d');
+this.rois = [0, 1].map(() => { const c = document.createElement('canvas'); return { c, x: c.getContext('2d', { willReadFrequently: true }) }; });
+this.corners = DEFAULT_CORNERS.map(p => [...p]);
+try { const v = JSON.parse(localStorage.getItem(this.key)); if (Array.isArray(v) && v.length === 4 && v.flat().every(n => n >= 0 && n <= 1)) this.corners = v; } catch(e) {}
+this.flash = [0, 0]; this.drag = null; this.note = '';
+const c = this.canvas;
+c.addEventListener('pointerdown', e => this.down(e));
+c.addEventListener('pointermove', e => this.move(e));
+['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => this.up()));
+new ResizeObserver(() => this.layout()).observe(c.parentElement);
+this.slow = 1; this.buildBar();
+}
+start() {
+if (this.stop) this.stop();
+this.layout(); this.build();
+const fps = makeFpsMeter(this.fps);
+this.stop = runFrameLoop(this.video, ms => {
+if (this.video.readyState < 2) return;
+// scheda nascosta: al ritorno si rilegge lo sfondo
+if (!this.canvas.offsetParent) { this.away = true; return; }
+if (this.away) { this.away = false; this.relearn(); }
+if (this.file) {
+this.seek.value = this.video.currentTime; this.clock.textContent = this.video.currentTime.toFixed(2) + 's';
+ms /= this.slow; this.ms = ms;
+if (!this.playing) { this.draw(); return; }
+}
+fps(ms);
+if (this.crono.ok && !this.drag) this.analyse(ms / 1000);
+this.draw();
+}, () => !!this.file);
+}
+now() { return this.file ? this.ms : performance.now(); }
+
+// ── video registrato ──
+buildBar() {
+const bar = document.createElement('div'); bar.className = 'file-bar';
+bar.innerHTML = '<button class="play">▶ Analizza</button><input type="range" min="0" max="1" step="0.01" value="0" aria-label="Posizione nel video"><span>0.00s</span><select aria-label="Velocità del video"><option value="1">Velocità reale</option><option value="2">Rallentato 2×</option><option value="4">Rallentato 4×</option><option value="8">Rallentato 8×</option></select><button class="close" aria-label="Chiudi il video">✕</button>';
+this.canvas.parentElement.appendChild(bar);
+[this.btn, this.seek, this.clock, this.sel] = bar.children;
+this.btn.onclick = () => this.playing ? this.pause() : this.play();
+this.seek.oninput = () => { this.pause(); this.abort(); this.video.currentTime = +this.seek.value; };
+this.sel.onchange = () => { this.pause(); this.abort(); this.slow = +this.sel.value; };
+bar.children[4].onclick = () => this.closeFile();
+this.input = document.createElement('input'); this.input.type = 'file'; this.input.accept = 'video/*';
+this.input.onchange = () => { const f = this.input.files[0]; this.input.value = ''; if (f) this.openFile(f); };
+this.video.addEventListener('ended', () => { if (!this.file || !this.playing) return; this.pause(); this.abort(); this.note = 'Fine del video: nessun passaggio completo trovato da qui in poi'; this.draw(); });
+}
+pick() { if (!this.running || this.file) this.input.click(); }
+openFile(f) {
+this.pause(); this.abort(); this.stopStream();
+if (this.file) URL.revokeObjectURL(this.file);
+const v = this.video;
+v.srcObject = null; this.file = URL.createObjectURL(f); this.learned = false; this.ms = 0; this.from = 0;
+v.preload = 'auto'; v.style.display = 'block'; v.style.transform = 'none'; this.empty.style.display = 'none';
+this.canvas.parentElement.classList.add('file-on');
+v.onerror = () => { if (!this.file) return; this.closeFile(); alert('Questo video non si può aprire in questo browser. Prova con un file MP4 (H.264).'); };
+v.onloadedmetadata = () => {
+// alcuni browser non mostrano il primo fotogramma finché non ci si sposta
+v.currentTime = 0.001; this.seek.max = isFinite(v.duration) ? v.duration : 60;
+this.start(); this.onOpen();
+};
+v.onseeked = () => this.draw();
+v.src = this.file; v.load();
+}
+closeFile() {
+this.pause(); this.abort(); if (this.stop) { this.stop(); this.stop = null; }
+const v = this.video; if (this.file) URL.revokeObjectURL(this.file);
+this.file = null; v.onerror = v.onseeked = null; v.removeAttribute('src'); v.load(); v.style.display = 'none';
+this.canvas.parentElement.classList.remove('file-on'); this.empty.style.display = 'flex';
+this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.msg.style.display = 'none'; this.shown = ''; document.getElementById(this.fps).style.display = 'none';
+this.onOpen();
+}
+// la camera riprende il posto del file
+leaveFile() { if (this.file) this.closeFile(); this.empty.style.display = 'none'; }
+abort() { if (this.running) this.onEvent({ type: 'cancel', what: 'start' }); this.reset(); }
+async play() {
+const v = this.video;
+if (!this.crono || !this.crono.ok || this.btn.disabled) return;
+if (this.crono.state === 'done') return;
+this.note = ''; this.btn.disabled = true;
+if (!this.learned) { this.msg.textContent = this.shown = 'Leggo lo sfondo del video…'; await this.learnFile(); }
+if (v.ended || v.duration - v.currentTime < .1) v.currentTime = 0;
+if (!this.running) this.from = v.currentTime;
+// a metà velocità si perdono meno fotogrammi; il tempo misurato resta quello del video
+v.playbackRate = .5; this.playing = true; this.btn.disabled = false; this.btn.textContent = '⏸ Pausa';
+try { await v.play(); } catch(e) { this.pause(); }
+}
+pause() { if (!this.file) return; this.playing = false; this.video.pause(); this.btn.textContent = '▶ Analizza'; }
+rewind() { if (this.file) { this.pause(); this.video.currentTime = this.from; } }
+async learnFile() {
+const v = this.video, back = v.currentTime, k = this.crono, N = 15, got = [[], []], end = isFinite(v.duration) ? v.duration : 5;
+for (let i = 0; i < N; i++) {
+await new Promise(ok => { const t = setTimeout(ok, 1500); v.addEventListener('seeked', () => { clearTimeout(t); ok(); }, { once: true }); v.currentTime = end * (i + .5) / N; });
+this.grab().forEach((d, j) => got[j].push(d));
+}
+await new Promise(ok => { const t = setTimeout(ok, 1500); v.addEventListener('seeked', () => { clearTimeout(t); ok(); }, { once: true }); v.currentTime = back; });
+if (k === this.crono) { k.lines.forEach((l, j) => l.learnFrom(got[j])); this.learned = true; this.wasReady = true; }
+}
+setDistance(d) { this.dist = d; this.pause(); if (this.running) this.abort(); if (this.stop) { this.build(); this.draw(); } }
+build() {
+const v = this.video;
+this.crono = new Linee.Cronometro(this.corners, this.dist > 0 ? this.dist : 10, v.videoWidth || 1280, v.videoHeight || 720, this.mode);
+if (this.crono.ok) this.crono.lines.forEach((l, i) => { this.rois[i].c.width = l.roi.rw; this.rois[i].c.height = l.roi.rh; });
+this.wasReady = false; this.note = ''; this.learned = false;
+}
+relearn() { if (!this.file && this.crono && this.crono.ok && this.crono.state !== 'run') { this.crono.lines.forEach(l => l.learn()); this.wasReady = false; } }
+reset() { this.flash = [0, 0]; if (this.crono && this.crono.ok) this.crono.reset(); }
+get running() { return !!(this.crono && this.crono.ok && (this.crono.state === 'run' || this.crono.pend)); }
+
+grab() {
+return this.crono.lines.map((l, i) => {
+const r = l.roi, x = this.rois[i].x;
+x.drawImage(this.video, r.x, r.y, r.w, r.h, 0, 0, r.rw, r.rh);
+return x.getImageData(0, 0, r.rw, r.rh).data;
+});
+}
+analyse(t) {
+for (const e of this.crono.update(this.grab(), t, parseInt(this.sens.value) * .8)) {
+if (e.type === 'pass') this.flash[e.what === 'finish' && this.mode !== 'navetta' ? 1 : 0] = performance.now();
+if (e.type === 'turn') this.flash[1] = performance.now();
+if (e.type === 'moved') { this.note = 'La camera si è mossa: ricontrolla le linee'; this.wasReady = false; }
+else this.onEvent(e);
+if (e.type === 'finish') this.pause();
+}
+if (this.crono.ready && !this.wasReady) { this.wasReady = true; this.onReady(); }
 }
 
-function createProbe() { return { prev: null, x: -1, diff: 0, prevDiff: 0, t: null, prevT: null }; }
-function resetProbe(p) { Object.assign(p, createProbe()); }
-
-// Movimento medio (0-~150) nella striscia attorno alla colonna x rispetto al fotogramma precedente.
-function sampleProbe(ctx, p, x, w, h, t) {
-const sw = Math.max(3, Math.round(w * 0.008));
-const x0 = Math.max(0, x - sw), x1 = Math.min(w, x + sw + 1);
-const y0 = Math.floor(h * 0.3), sh = Math.max(1, Math.floor(h * 0.4));
-const data = ctx.getImageData(x0, y0, x1 - x0, sh).data;
-let diff = 0;
-const prev = p.prev;
-// se la linea è stata spostata il confronto non ha senso: niente falsi trigger
-if (prev && p.x === x && prev.length === data.length) {
-let total = 0;
-for (let i = 0; i < data.length; i += 4) {
-const dR = data[i] - prev[i], dG = data[i+1] - prev[i+1], dB = data[i+2] - prev[i+2];
-total += Math.sqrt(dR*dR + dG*dG + dB*dB);
-}
-diff = total / (data.length / 4) / 1.73;
-}
-p.prev = data; p.x = x;
-p.prevDiff = p.diff; p.prevT = p.t;
-p.diff = diff; p.t = t;
-return diff;
+// canvas esattamente sopra al video visibile (che è intero, non ritagliato)
+layout() {
+const p = this.canvas.parentElement, W = p.clientWidth, H = p.clientHeight - (this.file ? 56 : 0), v = this.video;
+if (!W || !H) return;
+const ar = (v.videoWidth || 16) / (v.videoHeight || 9), w = Math.min(W, H * ar), h = w / ar, k = Math.min(2, devicePixelRatio || 1);
+for (const el of [this.canvas, v]) Object.assign(el.style, { position: 'absolute', left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+this.canvas.width = Math.round(w * k); this.canvas.height = Math.round(h * k);
+this.w = w; this.h = h; this.k = k;
+if (this.stop) this.draw();
 }
 
-// Istante stimato dell'attraversamento: interpola tra i due fotogrammi a cavallo
-// della soglia invece di prendere il fotogramma in cui è scattata. L'errore scende
-// da "fino a un fotogramma" (33 ms a 30 fps) a una frazione di esso.
-function probeCrossTime(p, sens) {
-if (p.prevT == null || p.diff <= p.prevDiff) return p.t;
-const f = Math.max(0, Math.min(1, (sens - p.prevDiff) / (p.diff - p.prevDiff)));
-return p.prevT + f * (p.t - p.prevT);
+at(e) { const r = this.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+hit([x, y]) {
+const d = (a, b) => Math.hypot((a[0] - b[0]) * this.w, (a[1] - b[1]) * this.h);
+let best = null, bd = 30;
+this.corners.forEach((c, i) => { const q = d(c, [x, y]); if (q < bd) { bd = q; best = [i]; } });
+if (best) return best;
+for (const [a, b] of [[0, 1], [3, 2]]) {             // in mezzo: si sposta tutta la linea
+const m = [(this.corners[a][0] + this.corners[b][0]) / 2, (this.corners[a][1] + this.corners[b][1]) / 2];
+if (d(m, [x, y]) < 34) return [a, b];
+}
+return null;
+}
+down(e) {
+if (!this.stop || this.running || this.btn.disabled) return;
+this.pause();
+const p = this.at(e), ids = this.hit(p); if (!ids) return;
+e.preventDefault(); this.canvas.setPointerCapture(e.pointerId);
+this.drag = { ids, p, from: ids.map(i => [...this.corners[i]]) };
+this.draw();
+}
+move(e) {
+const p = this.at(e);
+if (!this.drag) { this.canvas.classList.toggle('grab', !this.running && !!this.hit(p)); return; }
+const d = this.drag;
+d.ids.forEach((i, n) => { this.corners[i] = [0, 1].map(a => Math.max(0, Math.min(1, d.from[n][a] + p[a] - d.p[a]))); });
+this.build(); this.draw();
+}
+up() {
+if (!this.drag) return;
+this.drag = null; this.build(); this.draw();
+try { localStorage.setItem(this.key, JSON.stringify(this.corners)); } catch(e) {}
+}
+
+draw() {
+const { ctx: c, w, h, crono } = this, now = performance.now();
+if (!crono) return;
+c.setTransform(this.k, 0, 0, this.k, 0, 0); c.clearRect(0, 0, w, h);
+const P = this.corners.map(([x, y]) => [x * w, y * h]), cam = crono.cam;
+const run = this.running;
+[[0, 1, 0], [3, 2, crono.ok ? cam.D : 0]].forEach(([a, b, X], i) => {
+const A = P[a], B = P[b], on = now - this.flash[i] < 350, col = on ? '#fff' : LINE_COLORS[i];
+// piano verticale: è qui che viene letto il passaggio del busto
+let top = Math.min(A[1], B[1]);
+if (cam.ok) {
+const up = y => { const q = Linee.project(cam, i ? cam.D : 0, y, Linee.HEIGHT); return [q[0] / cam.w * w, q[1] / cam.h * h]; };
+const A2 = up(-cam.W / 2), B2 = up(cam.W / 2); top = Math.min(A2[1], B2[1]);
+c.beginPath(); [A, B, B2, A2].forEach((q, n) => n ? c.lineTo(...q) : c.moveTo(...q)); c.closePath();
+c.globalAlpha = on ? .5 : .13; c.fillStyle = col; c.fill();
+c.globalAlpha = .7; c.lineWidth = 1.5; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1;
+}
+c.lineCap = 'round';
+c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 8; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke();
+c.strokeStyle = col; c.lineWidth = 4; c.stroke();
+if (!run) for (const q of [A, B]) {
+c.beginPath(); c.arc(q[0], q[1], 11, 0, 7); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
+c.beginPath(); c.arc(q[0], q[1], 2.5, 0, 7); c.fillStyle = col; c.fill();
+}
+c.font = "700 15px 'Barlow Condensed',sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
+const tw = c.measureText(this.labels[i]).width + 16, lx = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, (A[0] + B[0]) / 2)), ly = Math.max(16, top - 16);
+c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(lx - tw / 2, ly - 12, tw, 24); c.fillStyle = col; c.fillText(this.labels[i], lx, ly + 1);
+});
+if (this.drag && this.drag.ids.length === 1) this.loupe(P[this.drag.ids[0]]);
+this.status();
+}
+
+// lente: il dito copre proprio il punto da allineare
+loupe([x, y]) {
+const c = this.ctx, v = this.video, R = Math.min(62, this.h * .2), Z = 3;
+const lx = x < this.w / 2 ? this.w - R - 10 : R + 10, ly = R + 10, s = v.videoWidth / this.w;
+c.save(); c.beginPath(); c.arc(lx, ly, R, 0, 7); c.fillStyle = '#000'; c.fill(); c.clip();
+c.drawImage(v, (x - R / Z) * s, (y - R / Z) * s, 2 * R / Z * s, 2 * R / Z * s, lx - R, ly - R, 2 * R, 2 * R);
+c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lx - R, ly); c.lineTo(lx + R, ly); c.moveTo(lx, ly - R); c.lineTo(lx, ly + R); c.stroke();
+c.restore(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(lx, ly, R, 0, 7); c.stroke();
+}
+
+status() {
+const k = this.crono; let t, q;
+if (!k.cam.ok) { q = 'bad'; t = 'Appoggia i 4 punti a terra, ai due lati della corsia'; }
+else if (!k.ok) { q = 'bad'; t = 'Una linea è troppo vicina al bordo: allarga l’inquadratura'; }
+else if (this.note) { q = 'ok'; t = this.note; }
+else if (this.btn.disabled) { q = 'ok'; t = 'Leggo lo sfondo del video…'; }
+else if (!this.file && !this.drag && !k.ready) { q = 'ok'; t = 'Leggo lo sfondo: lascia libera la corsia'; }
+else {
+const ms = Math.round(k.error * 1000), edge = k.lines.some(l => l.margin < .8);
+q = ms <= 35 && !edge ? 'good' : 'ok';
+t = 'Precisione attesa ±' + ms + ' ms';
+if (ms > 35) t += ' · per migliorarla mettiti più di lato'; else if (edge) t += ' · lascia più spazio oltre le linee';
+}
+if (this.file && !this.note && !this.playing && k.ok && !this.btn.disabled) t += ' · poi premi Analizza';
+if (this.shown === t) return; this.shown = t;
+this.msg.style.display = 'block'; this.msg.className = 'lines-msg ' + q; this.msg.textContent = t;
+}
 }
 
 // Chiama onFrame(t) una volta per ogni NUOVO fotogramma della camera, con l'istante
 // in cui è stato acquisito (requestVideoFrameCallback). Senza supporto: rAF + performance.now().
-function runFrameLoop(vid, onFrame) {
+function runFrameLoop(vid, onFrame, isFile) {
 let stopped = false, id = null, clock = null;
 if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
 const cb = (now, meta) => {
 if (stopped) return;
+// video registrato: fa fede il tempo scritto nel file
+if (isFile()) { onFrame(meta.mediaTime * 1000); id = vid.requestVideoFrameCallback(cb); return; }
 // la sorgente del tempo resta la stessa per tutta la sessione, così start e stop sono confrontabili
 if (!clock) clock = meta.captureTime ? 'captureTime' : 'expectedDisplayTime';
 onFrame(meta[clock] || now);
@@ -683,7 +884,7 @@ return () => { stopped = true; vid.cancelVideoFrameCallback(id); };
 }
 const loop = () => {
 if (stopped) return;
-if (vid.readyState >= 2) onFrame(performance.now());
+if (vid.readyState >= 2) onFrame(isFile() ? vid.currentTime * 1000 : performance.now());
 id = requestAnimationFrame(loop);
 };
 id = requestAnimationFrame(loop);
@@ -774,128 +975,46 @@ let searchQuery = '';
 async function startCamera() {
 try {
 stream = await navigator.mediaDevices.getUserMedia({
-video: { facingMode: 'environment', width: {ideal:1920}, height: {ideal:1080} },
+video: { facingMode: 'environment', width: {ideal:1280}, height: {ideal:720}, frameRate: {ideal:60} },
 audio: false
 });
+sprintLinee.leaveFile();
 video.srcObject = stream;
 video.style.display = 'block';
 document.getElementById('no-camera').style.display = 'none';
-const isRearCamera = stream.getVideoTracks()[0].getSettings().facingMode === 'environment';
-video.style.transform = isRearCamera ? 'none' : 'scaleX(-1)';
 document.getElementById('btn-cam').style.display = 'flex';
 video.onloadedmetadata = () => {
-resizeCanvases();
 setState('ready');
-startDetection();
+sprintLinee.start();
 };
 } catch(e) {
 alert('Impossibile accedere alla camera: ' + e.message);
 }
 }
 
-function resizeCanvases() {
-const w = video.videoWidth || window.innerWidth;
-const h = video.videoHeight || window.innerHeight;
-overlay.width = w; overlay.height = h;
-sizeDetectCanvas(detect, video);
-overlay.style.width = '100%'; overlay.style.height = '100%';
+const sprintLinee = new LineeVideo({
+mode: 'sprint', key: 'gt-linee-sprint', video, empty: document.getElementById('no-camera'),
+stopStream: () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; },
+onOpen: () => justReset(), fps: 'fps-badge', labels: ['START', 'STOP'], dist: 10,
+canvas: document.getElementById('canvas-overlay'), msg: document.getElementById('lines-msg'), sens: document.getElementById('sensitivity'),
+onReady: () => { if (state === 'ready') SOUNDS.armed(); },
+onEvent: e => {
+if (e.type === 'pass') {
+if (e.what === 'finish') { SOUNDS.finish(); return; }
+startTime = e.t * 1000; setState('running'); SOUNDS.start();
+document.getElementById('timer-display').classList.add('visible'); startTimerDisplay();
 }
-
-window.addEventListener('resize', resizeCanvases);
-
-function setupMarker(el) {
-let dragging = false;
-const wrap = document.getElementById('camera-wrap');
-const onDown = e => { dragging = true; e.preventDefault(); };
-const onMove = e => {
-if (!dragging) return;
-const rect = wrap.getBoundingClientRect();
-const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
-const pct = Math.max(5, Math.min(95, (x / rect.width) * 100));
-el.style.left = pct + '%';
-e.preventDefault();
-};
-const onUp = () => { dragging = false; };
-el.addEventListener('mousedown', onDown);
-el.addEventListener('touchstart', onDown, {passive:false});
-document.addEventListener('mousemove', onMove);
-document.addEventListener('touchmove', onMove, {passive:false});
-document.addEventListener('mouseup', onUp);
-document.addEventListener('touchend', onUp);
+else if (e.type === 'start') startTime = e.t * 1000;
+else if (e.type === 'cancel' && e.what === 'start') stopSession();
+else if (e.type === 'finish') { stopTimerDisplay(); showResult(e.time, e.err); setState('done'); }
 }
-
-setupMarker(markerStart);
-setupMarker(markerEnd);
-
-function startDetection() {
-if (stopFrameLoop) stopFrameLoop();
-const fps = makeFpsMeter('fps-badge');
-stopFrameLoop = runFrameLoop(video, t => {
-if (video.readyState < 2) return;
-ctxD.drawImage(video, 0, 0, detect.width, detect.height);
-fps(t);
-checkMarkers(t);
-drawOverlay();
 });
-}
-
-function getMarkerX(el) {
-const wrap = document.getElementById('camera-wrap');
-const rect = wrap.getBoundingClientRect();
-const elRect = el.getBoundingClientRect();
-const pct = (elRect.left + elRect.width/2 - rect.left) / rect.width;
-return Math.floor(pct * overlay.width);
-}
-
-// Converte la posizione a schermo di un marker nella colonna X del frame video grezzo.
-// Tiene conto di object-fit:cover (il video a schermo è ritagliato) e dello specchio
-// applicato alla camera frontale: il canvas di analisi NON è specchiato, quindi senza
-// questa correzione le due linee risultano invertite.
-function markerToVideoX(markerEl, vid, canvasW) {
-const vr = vid.getBoundingClientRect();
-const er = markerEl.getBoundingClientRect();
-const vw = vid.videoWidth, vh = vid.videoHeight;
-if (!vw || !vh || !vr.width) return Math.floor(canvasW / 2);
-const scale = Math.max(vr.width / vw, vr.height / vh);
-const dispW = vw * scale;
-const offX = (vr.width - dispW) / 2;
-let u = (er.left + er.width / 2 - vr.left - offX) / dispW;
-if ((vid.style.transform || '').includes('scaleX(-1)')) u = 1 - u;
-u = Math.max(0, Math.min(1, u));
-return Math.min(canvasW - 1, Math.floor(u * canvasW));
-}
-
-function checkMarkers(t) {
-if (state !== 'ready' && state !== 'running') return;
-const sens = parseInt(document.getElementById('sensitivity').value);
-const w = detect.width, h = detect.height;
-const diffStart = sampleProbe(ctxD, probeStart, markerToVideoX(markerStart, video, w), w, h, t);
-const diffEnd = sampleProbe(ctxD, probeEnd, markerToVideoX(markerEnd, video, w), w, h, t);
-if (state === 'ready' && diffStart > sens) {
-markerStart.classList.add('triggered');
-setTimeout(() => markerStart.classList.remove('triggered'), 300);
-setState('running');
-startTime = probeCrossTime(probeStart, sens);
-SOUNDS.start();
-document.getElementById('timer-display').classList.add('visible');
-startTimerDisplay();
-}
-else if (state === 'running' && diffEnd > sens && t - startTime > 200) {
-markerEnd.classList.add('triggered');
-setTimeout(() => markerEnd.classList.remove('triggered'), 300);
-const elapsed = (probeCrossTime(probeEnd, sens) - startTime) / 1000;
-SOUNDS.finish();
-stopTimerDisplay();
-showResult(elapsed);
-setState('done');
-}
-}
 
 function startTimerDisplay() {
 const display = document.getElementById('timer-value');
 timerInterval = setInterval(() => {
-if (!startTime) return;
-const t = (performance.now() - startTime) / 1000;
+if (startTime == null) return;
+const t = Math.max(0, sprintLinee.now() - startTime) / 1000;
 display.textContent = t.toFixed(3);
 }, 50);
 }
@@ -905,30 +1024,8 @@ clearInterval(timerInterval);
 timerInterval = null;
 }
 
-function drawOverlay() {
-const w = overlay.width, h = overlay.height;
-ctxO.clearRect(0, 0, w, h);
-const xS = getMarkerX(markerStart);
-const xE = getMarkerX(markerEnd);
-ctxO.fillStyle = 'rgba(0,229,255,0.04)';
-ctxO.fillRect(Math.min(xS,xE), 0, Math.abs(xE-xS), h);
-drawMarkerLine(xS, 'rgba(0,255,136,0.8)', 'rgba(0,255,136,0.15)');
-drawMarkerLine(xE, 'rgba(255,34,68,0.8)', 'rgba(255,34,68,0.15)');
-}
-
-function drawMarkerLine(x, stroke, glow) {
-const h = overlay.height;
-ctxO.strokeStyle = glow;
-ctxO.lineWidth = 20;
-ctxO.beginPath(); ctxO.moveTo(x, 0); ctxO.lineTo(x, h); ctxO.stroke();
-ctxO.strokeStyle = stroke;
-ctxO.lineWidth = 2;
-ctxO.setLineDash([8, 6]);
-ctxO.beginPath(); ctxO.moveTo(x, 0); ctxO.lineTo(x, h); ctxO.stroke();
-ctxO.setLineDash([]);
-}
-
-function showResult(elapsed) {
+function showResult(elapsed, err) {
+document.getElementById('result-err').textContent = 'precisione stimata ±' + Math.round(err * 1000) + ' ms';
 const dist = parseFloat(document.getElementById('distance-input').value) || 10;
 const speed = dist / elapsed;
 document.getElementById('result-time-val').textContent = elapsed.toFixed(3);
@@ -950,10 +1047,8 @@ document.getElementById('timer-display').classList.remove('visible');
 document.getElementById('timer-value').textContent = '0.000';
 stopTimerDisplay();
 startTime = null;
-resetProbe(probeStart); resetProbe(probeEnd);
-markerStart.classList.remove('triggered');
-markerEnd.classList.remove('triggered');
-setState(stream ? 'ready' : 'idle');
+sprintLinee.reset();
+setState(stream || sprintLinee.file ? 'ready' : 'idle');
 if (stream) SOUNDS.armed();
 }
 
@@ -1079,11 +1174,11 @@ renderSessionList();
 function stopSession() {
 stopTimerDisplay();
 startTime = null;
-resetProbe(probeStart); resetProbe(probeEnd);
+sprintLinee.reset();
 document.getElementById('result-overlay').classList.remove('show');
 document.getElementById('timer-display').classList.remove('visible');
 document.getElementById('timer-value').textContent = '0.000';
-setState(stream ? 'ready' : 'idle');
+setState(stream || sprintLinee.file ? 'ready' : 'idle');
 }
 
 const _origSaveAndReset = saveAndReset;
@@ -1099,6 +1194,7 @@ justReset();
 };
 
 function showTab(t) {
+sprintLinee.pause(); navLinee.pause();
 document.getElementById('app-layout').style.display = t === 'campo' ? 'flex' : 'none';
 document.getElementById('page-navetta').style.display = t === 'navetta' ? 'flex' : 'none';
 document.getElementById('page-atleti').style.display = t === 'atleti' ? 'block' : 'none';
@@ -1106,7 +1202,6 @@ document.getElementById('tab-campo').classList.toggle('active', t === 'campo');
 document.getElementById('tab-navetta').classList.toggle('active', t === 'navetta');
 document.getElementById('tab-atleti').classList.toggle('active', t === 'atleti');
 if (t === 'atleti') renderTeams();
-if (t === 'navetta') navResizeCanvases();
 }
 
 let teams = JSON.parse(localStorage.getItem('gt_teams') || '[]');
@@ -1700,182 +1795,76 @@ alert(`Importati ${count} atleti con successo!`);
 }
 
 // ══ MODALITÀ NAVETTA ══
-let navStream = null, navStopFrameLoop = null;
+let navStream = null;
 let navState = 'idle';
 let navStartTime = null, navPartialTime = null, navTimerInterval = null;
-const navProbeS = createProbe(), navProbeC = createProbe();
 let navSessionItems = [];
 let navAssigningId = null;
 let navDist = 5;
-let navCooldownCount = 0;
+let navConeMissed = false;
 
 function setNavDist(d) {
 navDist = d;
 document.querySelectorAll('.dist-btn').forEach(b => b.classList.remove('active'));
 document.getElementById('dist-' + d).classList.add('active');
 document.getElementById('nav-total-dist').textContent = (d * 2) + 'm';
+navLinee.setDistance(d);
 }
 
 async function startNavCamera() {
 try {
 navStream = await navigator.mediaDevices.getUserMedia({
-video: { facingMode: 'environment', width: {ideal:1920}, height: {ideal:1080} }, audio: false
+video: { facingMode: 'environment', width: {ideal:1280}, height: {ideal:720}, frameRate: {ideal:60} }, audio: false
 });
 const vid = document.getElementById('nav-video');
+navLinee.leaveFile();
 vid.srcObject = navStream;
 vid.style.display = 'block';
 document.getElementById('nav-no-camera').style.display = 'none';
-const isRear = navStream.getVideoTracks()[0].getSettings().facingMode === 'environment';
-vid.style.transform = isRear ? 'none' : 'scaleX(-1)';
-vid.onloadedmetadata = () => { navResizeCanvases(); navState = 'ready'; navStartDetection(); };
+vid.onloadedmetadata = () => { navState = 'ready'; navLinee.start(); };
 } catch(e) { alert('Camera non disponibile: ' + e.message); }
 }
 
-function navResizeCanvases() {
-const vid = document.getElementById('nav-video');
-const w = vid.videoWidth || document.getElementById('nav-camera-col').offsetWidth || 640;
-const h = vid.videoHeight || document.getElementById('nav-camera-col').offsetHeight || 480;
-const ov = document.getElementById('nav-canvas-overlay');
-ov.width = w; ov.height = h;
-sizeDetectCanvas(document.getElementById('nav-detect-canvas'), vid);
-}
-
-function setupNavMarker(el) {
-let dragging = false;
-const getWrap = () => document.getElementById('nav-camera-col');
-el.addEventListener('mousedown', e => { dragging = true; e.preventDefault(); });
-el.addEventListener('touchstart', e => { dragging = true; e.preventDefault(); }, {passive:false});
-document.addEventListener('mousemove', e => {
-if (!dragging) return;
-const r = getWrap().getBoundingClientRect();
-el.style.left = Math.max(3, Math.min(97, ((e.clientX - r.left) / r.width) * 100)) + '%';
-});
-document.addEventListener('touchmove', e => {
-if (!dragging) return;
-const r = getWrap().getBoundingClientRect();
-el.style.left = Math.max(3, Math.min(97, ((e.touches[0].clientX - r.left) / r.width) * 100)) + '%';
-e.preventDefault();
-}, {passive:false});
-document.addEventListener('mouseup', () => dragging = false);
-document.addEventListener('touchend', () => dragging = false);
-}
-
-setupNavMarker(document.getElementById('nav-marker-start'));
-setupNavMarker(document.getElementById('nav-marker-end'));
-
-function navGetMarkerX(el) {
-const wrap = document.getElementById('nav-camera-col');
-const r = wrap.getBoundingClientRect();
-const er = el.getBoundingClientRect();
-const ov = document.getElementById('nav-canvas-overlay');
-return Math.floor(((er.left + er.width/2 - r.left) / r.width) * ov.width);
-}
-
-function navStartDetection() {
-if (navStopFrameLoop) navStopFrameLoop();
-const vid = document.getElementById('nav-video');
-const dt = document.getElementById('nav-detect-canvas');
-const ov = document.getElementById('nav-canvas-overlay');
-const ctxD = dt.getContext('2d', {willReadFrequently: true});
-const ctxO = ov.getContext('2d');
-const fps = makeFpsMeter('nav-fps-badge');
-navStopFrameLoop = runFrameLoop(vid, t => {
-if (vid.readyState < 2) return;
-ctxD.drawImage(vid, 0, 0, dt.width, dt.height);
-fps(t);
-navCheckMarkers(ctxD, dt, t);
-navDrawOverlay(ctxO, ov);
-});
-}
-
-// Fasi navetta:
-//   ready      → attesa passaggio sulla linea START
-//   going      → ANDATA: si attende la linea CONO (intertempo)
-//   back-arm   → al cono: si attende che la linea START sia libera prima di armarla
-//   back       → RITORNO: il passaggio su START ferma il cronometro
-const NAV_MIN_LEG = 0.4;      // s minimi tra un trigger e il successivo
-const NAV_QUIET_FRAMES = 8;   // frame "calmi" sulla linea START prima di armare l'arrivo
-
-function navFlash(id) {
-const el = document.getElementById(id);
-el.classList.add('triggered');
-setTimeout(() => el.classList.remove('triggered'), 300);
-}
-
-function navCheckMarkers(ctxD, dt, t) {
-if (navState === 'idle' || navState === 'done') return;
-const sens = parseInt(document.getElementById('nav-sensitivity').value);
-const w = dt.width, h = dt.height;
-const vid = document.getElementById('nav-video');
-const dS = sampleProbe(ctxD, navProbeS, markerToVideoX(document.getElementById('nav-marker-start'), vid, w), w, h, t);
-const dC = sampleProbe(ctxD, navProbeC, markerToVideoX(document.getElementById('nav-marker-end'), vid, w), w, h, t);
-const sinceStart = navStartTime != null ? (t - navStartTime) / 1000 : 0;
+const navLinee = new LineeVideo({
+mode: 'navetta', key: 'gt-linee-navetta', empty: document.getElementById('nav-no-camera'),
+stopStream: () => { if (navStream) navStream.getTracks().forEach(t => t.stop()); navStream = null; },
+onOpen: () => navJustReset(), video: document.getElementById('nav-video'), fps: 'nav-fps-badge', labels: ['START/FINE', 'CONO'], dist: navDist,
+canvas: document.getElementById('nav-canvas-overlay'), msg: document.getElementById('nav-lines-msg'), sens: document.getElementById('nav-sensitivity'),
+onReady: () => { if (navState === 'ready') SOUNDS.armed(); },
+onEvent: e => {
 const phase = document.getElementById('nav-phase-indicator');
-
-if (navState === 'ready') {
-if (dS > sens) {
-navFlash('nav-marker-start');
-navState = 'going';
-navStartTime = probeCrossTime(navProbeS, sens);
-navPartialTime = null;
-SOUNDS.start();
+if (e.type === 'pass') {
+if (e.what === 'finish') { SOUNDS.finish(); return; }
+navStartTime = e.t * 1000; navPartialTime = null; navState = 'running'; navConeMissed = false; SOUNDS.start();
 document.getElementById('nav-timer-display').style.opacity = '1';
 phase.innerHTML = '<span class="nav-phase-go">▶ ANDATA</span>';
 navStartTimerDisplay();
 }
-}
-else if (navState === 'going') {
-if (sinceStart > NAV_MIN_LEG && dC > sens) {
-navFlash('nav-marker-end');
-navPartialTime = (probeCrossTime(navProbeC, sens) - navStartTime) / 1000;
-navState = 'back-arm';
-navCooldownCount = 0;
-SOUNDS.split();
+else if (e.type === 'start') navStartTime = e.t * 1000;
+else if (e.type === 'cancel' && e.what === 'start') navStopSession();
+else if (e.type === 'turn') {
+navPartialTime = e.split; navConeMissed = !e.touched; SOUNDS.split();
 phase.innerHTML = '<span class="nav-phase-back">◀ RITORNO · ' + navPartialTime.toFixed(2) + 's</span>';
 }
-}
-else if (navState === 'back-arm') {
-navCooldownCount = dS < sens * 0.5 ? navCooldownCount + 1 : 0;
-if (navCooldownCount >= NAV_QUIET_FRAMES && sinceStart - navPartialTime > NAV_MIN_LEG) navState = 'back';
-}
-else if (navState === 'back' && dS > sens) {
-navFlash('nav-marker-start');
-const elapsed = (probeCrossTime(navProbeS, sens) - navStartTime) / 1000;
-SOUNDS.finish();
-navStopTimerDisplay();
-navShowResult(elapsed);
-navState = 'done';
-document.getElementById('nav-timer-display').style.opacity = '0';
-phase.innerHTML = '';
+else if (e.type === 'finish') {
+if (navPartialTime == null) navConeMissed = true;
+navStopTimerDisplay(); navState = 'done'; navShowResult(e.time, e.err);
+document.getElementById('nav-timer-display').style.opacity = '0'; phase.innerHTML = '';
 }
 }
-
-function navDrawOverlay(ctxO, ov) {
-const w = ov.width, h = ov.height;
-ctxO.clearRect(0, 0, w, h);
-const xS = navGetMarkerX(document.getElementById('nav-marker-start'));
-const xE = navGetMarkerX(document.getElementById('nav-marker-end'));
-ctxO.fillStyle = 'rgba(0,229,255,0.03)';
-ctxO.fillRect(Math.min(xS,xE), 0, Math.abs(xE-xS), h);
-[[xS,'rgba(0,255,136,0.8)','rgba(0,255,136,0.12)'],[xE,'rgba(255,34,68,0.8)','rgba(255,34,68,0.12)']].forEach(([x,s,g]) => {
-ctxO.strokeStyle = g; ctxO.lineWidth = 28;
-ctxO.beginPath(); ctxO.moveTo(x,0); ctxO.lineTo(x,h); ctxO.stroke();
-ctxO.strokeStyle = s; ctxO.lineWidth = 4; ctxO.setLineDash([12,6]);
-ctxO.beginPath(); ctxO.moveTo(x,0); ctxO.lineTo(x,h); ctxO.stroke();
-ctxO.setLineDash([]);
 });
-}
 
 function navStartTimerDisplay() {
 const el = document.getElementById('nav-timer-value');
 navTimerInterval = setInterval(() => {
-if (navStartTime != null) el.textContent = ((performance.now() - navStartTime) / 1000).toFixed(3);
+if (navStartTime != null) el.textContent = (Math.max(0, navLinee.now() - navStartTime) / 1000).toFixed(3);
 }, 50);
 }
 
 function navStopTimerDisplay() { clearInterval(navTimerInterval); navTimerInterval = null; }
 
-function navShowResult(elapsed) {
+function navShowResult(elapsed, err) {
+document.getElementById('nav-result-err').textContent = 'precisione stimata ±' + Math.round(err * 1000) + ' ms' + (navConeMissed ? ' · ⚠ linea del cono non raggiunta' : '');
 const totalDist = navDist * 2;
 const speed = (totalDist / elapsed).toFixed(2);
 const kmh = (totalDist / elapsed * 3.6).toFixed(1);
@@ -1904,21 +1893,20 @@ document.getElementById('nav-timer-value').textContent = '0.000';
 document.getElementById('nav-phase-indicator').innerHTML = '';
 navStopTimerDisplay();
 navStartTime = null; navPartialTime = null;
-resetProbe(navProbeS); resetProbe(navProbeC);
-navCooldownCount = 0;
-navState = navStream ? 'ready' : 'idle';
+navLinee.reset();
+navState = navStream || navLinee.file ? 'ready' : 'idle';
 if (navStream) SOUNDS.armed();
 }
 
 function navStopSession() {
 navStopTimerDisplay();
 navStartTime = null;
-resetProbe(navProbeS); resetProbe(navProbeC);
+navLinee.reset();
 document.getElementById('nav-result-overlay').style.display = 'none';
 document.getElementById('nav-timer-display').style.opacity = '0';
 document.getElementById('nav-timer-value').textContent = '0.000';
 document.getElementById('nav-phase-indicator').innerHTML = '';
-navState = navStream ? 'ready' : 'idle';
+navState = navStream || navLinee.file ? 'ready' : 'idle';
 }
 
 function navClearSession() {
