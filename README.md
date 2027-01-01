@@ -11,20 +11,20 @@ Cronometro per **sprint** e **navetta** che usa la webcam come fotocellula virtu
 4. Lascia libera la corsia un istante (l'app legge lo sfondo), poi si parte. In basso a destra vedi la precisione attesa da quella posizione.
 
 ## Funzioni
-- **Sprint:** START → END.
+- **Sprint:** START → STOP.
 - **Navetta:** START → CONO (tempo di andata) → ritorno su START.
 - **Dal vivo o da un video:** apri una ripresa già fatta (camera ferma, anche al rallentatore), sistema le linee e premi Analizza.
 - Linee con prospettiva: dai 4 punti a terra si ricava la posizione della camera e il tempo scatta quando il busto attraversa la linea. Chi passa fuori corsia viene ignorato.
 - Tempo interpolato tra i fotogrammi, con contatore fps e precisione stimata.
-- Bip sonori e vibrazione a ogni passaggio (🔊 nell'intestazione).
-- Tema chiaro ad alto contrasto per l'uso all'aperto (☀️ nell'intestazione).
+- Bip sonori e vibrazione a ogni passaggio (altoparlante nell'intestazione).
+- Tema chiaro ad alto contrasto per l'uso all'aperto (sole nell'intestazione).
 - Sessioni con nome, report PDF con anteprima e storico delle sessioni.
 - Anagrafica atleti e squadre, importazione da Excel/CSV.
 
 I dati restano solo sul dispositivo su cui vengono registrati (memoria del browser).
 
 ## Sviluppo
-Due file senza passaggi di build: `index.html` (app) e `linee.js` (prospettiva e rilevamento). Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
+Nessun passaggio di build: `index.html` (app), `linee.js` (prospettiva e rilevamento), `stile.css` (aspetto, in linea con SPORTHUB+) e `fonts/` (Bebas Neue, DM Sans, JetBrains Mono, licenza SIL OFL). Per provarlo in locale serve un server (la camera richiede `localhost` o `https`):
 
 ```bash
 python3 -m http.server 8765
